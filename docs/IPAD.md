@@ -80,8 +80,8 @@ and tmux remain running. This does not restore a session after a reboot.
 
 Use this first for the existing setup.
 
-1. On the mini, open T3 Code's **Settings → Connections**, sign in and
-   enable **T3 Connect** for its environment. Keep T3 Code running.
+1. On the mini, check that `t3 status` shows the service installed and
+   T3 Connect on. If not, run `t3 up` there.
 2. On the iPad, open [app.t3.codes](https://app.t3.codes/) in Safari or from
    the Home Screen shortcut. Sign in to the same T3 Connect account.
 3. Select the mini's environment and confirm its hostname in a terminal.

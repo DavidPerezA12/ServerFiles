@@ -21,9 +21,15 @@ No hay instalador. Los ficheros de aquí son plantillas y guías que se adaptan 
 
 ## Relación con dotfiles
 
-Las herramientas compartidas (shell, Git, Neovim, CLI, apps de uso general) viven en [dotfiles](https://github.com/DavidPerezA12/dotfiles), no aquí. Este repo solo contiene lo que es específico del mini como servidor: el acceso remoto hacia él, la monitorización y sus ajustes. El `Brewfile` de aquí instala únicamente eso (Jump Desktop Connect, Netdata, macmon, smartmontools, Python); las herramientas compartidas se seleccionan de dotfiles según el uso del servidor, sin instalar sus listas completas automáticamente.
+Las herramientas compartidas (shell, Git, Neovim, CLI, apps de uso general) viven en [dotfiles](https://github.com/DavidPerezA12/dotfiles), no aquí. Este repo solo contiene lo que es específico del mini como servidor: el acceso remoto hacia él, la monitorización y sus ajustes. El `Brewfile` de aquí recoge Netdata, macmon, smartmontools y Python 3.14; las herramientas compartidas se seleccionan de dotfiles según el uso del servidor, sin instalar sus listas completas automáticamente.
 
-Antes de instalar herramientas de desarrollo, el agente pregunta qué se necesita: Android, iOS/macOS, web/backend, bases de datos, contenedores y agentes de código ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). Los emuladores, las imágenes del SDK, Xcode completo y los servicios locales se eligen por separado. **Wispr Flow se queda en el MacBook; no se instala en el Mac mini.**
+El [perfil real del mini](docs/MINI_PROFILE.md) es la referencia para mantener
+su configuración: el `Brewfile` de aquí recoge los paquetes de monitorización
+y Python 3.14, y `Brewfile.mini` de dotfiles los compartidos que ya gestiona
+Homebrew. Jump Desktop Connect está instalado fuera de Homebrew y se conserva.
+El perfil también describe las apps y CLI de otras vías de instalación.
+
+Antes de añadir herramientas de desarrollo, el agente pregunta qué se necesita: Android, iOS/macOS, web/backend, bases de datos, contenedores y agentes de código ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). Los emuladores, las imágenes del SDK, Xcode completo y los servicios locales se eligen por separado. **Wispr Flow se queda en el MacBook; no se instala en el Mac mini.**
 
 ## Estructura del repo
 
@@ -32,6 +38,7 @@ Antes de instalar herramientas de desarrollo, el agente pregunta qué se necesit
 | [AGENTS.md](AGENTS.md) | Instrucciones para el agente que aplica la configuración, bloque por bloque |
 | [Brewfile](Brewfile) | Solo lo que el mini necesita además de dotfiles (`brew bundle --file Brewfile`) |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Qué herramientas de desarrollo elegir con el usuario y cómo verificarlas |
+| [docs/MINI_PROFILE.md](docs/MINI_PROFILE.md) | Perfil real del mini: herramientas, apps, configuración y servicios existentes |
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | Obtener y entregar enlaces reales, distinguir hosts y comprobar cada acceso |
 | [docs/MINI.md](docs/MINI.md) | Ajustes del mini: macOS, login items, apps y qué arranca solo |
 | [docs/MONITORING.md](docs/MONITORING.md) | Monitorización: instalación, comprobación, límites y desinstalación |

@@ -1,5 +1,9 @@
 # The mini's settings
 
+The existing deployment is recorded in [MINI_PROFILE.md](MINI_PROFILE.md).
+Keep that profile aligned with the Mac. The installation templates below
+must not trigger a migration of working services or local configuration.
+
 What has to be turned on for the mini to work unattended: after a restart or a
 power cut it has to log in, open its apps and start its services without
 anyone at the screen. Most of it is manual, in System Settings or in each app.
@@ -32,9 +36,6 @@ General → Login Items → Open at Login:
 
 - **Amphetamine**: keeps the mini awake. In its settings: start a session at
   launch, default duration **Indefinitely**, hide the Dock icon.
-- **T3 Code**: has to be running for T3 Connect. Check the item points to the
-  installed app (`T3 Code (Beta)`); after switching channel, the old item
-  stays and points to an app that no longer exists.
 - Raycast, Magnet, Macs Fan Control and Google Drive.
 
 List them over SSH:
@@ -59,8 +60,13 @@ excluded from this mini's setup, as is AlDente.
 - **Jump Desktop Connect**: signed in to the Jump account, with Screen
   Recording and Accessibility allowed in Privacy & Security. It starts at boot
   by itself (its LaunchDaemon), before anyone logs in.
-- **T3 Code**: Settings → Connections → T3 Connect on, signed in to the same
-  account as the MacBook and the iPad.
+- **T3 Code**: runs as the background service `com.t3tools.t3code.service`
+  (`t3 up`), with T3 Connect on and the same account as the MacBook and the
+  iPad. It starts at login, so it relies on automatic login. Don't install the
+  desktop app here: it needs the same `~/.t3` data and stops with
+  `ServerAlreadyRunningError`. The `t3` command is `~/.local/bin/t3`. If
+  `t3 service restart` fails with exit code 5 (seen with t3 0.1.6 on macOS
+  15.7.5), use `launchctl kickstart -k gui/$(id -u)/com.t3tools.t3code.service`.
 - **VS Code Remote Tunnel**: named `mac-mini`, installed as a service with
   `code tunnel service install` and signed in with the same account as
   vscode.dev on the iPad. It runs as the LaunchAgent

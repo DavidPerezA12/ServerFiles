@@ -4,6 +4,11 @@ Before configuring the server, ask what work it should run. A Mac mini does
 not need every package or app from the MacBook. Shared package definitions
 remain in dotfiles; Serverfiles coordinates which ones to apply on this host.
 
+The reference mini's existing selection is recorded in
+[MINI_PROFILE.md](MINI_PROFILE.md), with its Homebrew-managed shared tools
+in dotfiles' `Brewfile.mini`. Start from that profile when updating this mini;
+do not install the shared catalog to make its full bundle check pass.
+
 ## Ask after inspecting
 
 Use the same conversation flow as dotfiles' `docs/INSTALL_CHOICES.md`;

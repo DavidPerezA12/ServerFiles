@@ -4,6 +4,13 @@ Serverfiles describes how to prepare a Mac for remote development. The
 reference machine is a Mac mini. Work in small blocks and communicate with
 the user in Spanish unless they request another language.
 
+The reference mini's existing deployment is described in
+`docs/MINI_PROFILE.md`; its shared Homebrew inventory is dotfiles'
+`Brewfile.mini`. When asked to bring the repos in line with the Mac, update
+these definitions from the inspected host. Do not install missing catalog
+entries, migrate working agents or replace local configuration to make an
+unselected full-installer check pass. Keep private host details local.
+
 ## Start with inspection
 
 1. Read this file, the README, `Brewfile` and everything in `docs/`.
