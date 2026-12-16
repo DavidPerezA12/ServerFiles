@@ -11,3 +11,7 @@ brew "macmon"
 brew "smartmontools"
 brew "btop"           # live view in a terminal over SSH
 brew "python@3.14"
+
+# Model proxy (docs/MINI.md). Its config, logins and the custom panel are
+# copied by hand, never stored here.
+brew "cliproxyapi"

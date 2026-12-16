@@ -23,7 +23,7 @@ yet been verified on the iPad.
 
    | Bookmark | What it opens | Address |
    |---|---|---|
-   | `CLIProxy` | CLIProxyAPI's panel, on the MacBook | `https://<macbook>.<tailnet>.ts.net/management.html` |
+   | `CLIProxy` | CLIProxyAPI's panel, on the mini | `https://<mini>.<tailnet>.ts.net:8317/management.html` |
    | `Stats` | The mini's monitoring panel ([MONITORING.md](MONITORING.md)) | `https://<mini>.<tailnet>.ts.net:19999/mini/` |
 
    `CLIProxy` asks for its management key; type it there, never in a chat.

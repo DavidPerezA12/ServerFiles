@@ -7,7 +7,7 @@ does not prove that the client is connected to the intended Mac.
 |---|---|---|---|
 | SSH | Mac mini | The mini's entry in `tailscale status --json` and its macOS account; the MacBook uses the configured `macmini` alias | Connect and check `hostname` and `whoami` |
 | Stats / Netdata | Mac mini | The mini's `tailscale serve status`, preserving its actual HTTPS port and `/mini/` path | Open from the MacBook or iPad with Tailscale connected; check recent, changing data |
-| CLIProxy | MacBook | The MacBook's `tailscale serve status`; append `/management.html` to the endpoint that actually proxies CLIProxy | Open from the intended client; enter the management key in the page |
+| CLIProxy | Mac mini (since 16 December 2026; before, the MacBook) | The mini's `tailscale serve status`, HTTPS port 8317; append `/management.html` | Open from the intended client; enter the management key in the page |
 | T3 Connect | The selected Mac | `https://app.t3.codes/`, then sign in and choose the host's environment | Check the selected environment and run `hostname` in its terminal |
 | T3 direct pairing | The Mac being paired | A fresh pairing link from that host's Settings → Connections; use its configured Tailscale HTTPS endpoint | Add the environment on the receiving device, then check its hostname |
 | VS Code Remote Tunnels | Mac mini | The tunnel link printed or shown by the mini's VS Code, not a guessed tunnel name | Open a project and check the integrated terminal's hostname |

@@ -71,6 +71,25 @@ excluded from this mini's setup, as is AlDente.
   `code tunnel service install` and signed in with the same account as
   vscode.dev on the iPad. It runs as the LaunchAgent
   `com.visualstudio.code.tunnel`.
+- **CLIProxyAPI**: `brew "cliproxyapi"`, started with
+  `brew services start cliproxyapi`. It serves the Claude, Codex and
+  Antigravity subscriptions as an OpenAI-compatible API, and its management
+  panel, to every device in the tailnet. Moved here from the MacBook on
+  16 December 2026 so it no longer depends on the MacBook being awake.
+  - `/opt/homebrew/etc/cliproxyapi.conf` (mode `600`): the config, with the
+    API keys and the management key. `server.host` stays `127.0.0.1`; never
+    `0.0.0.0`. `disable-auto-update-panel: true`, so the panel is never
+    replaced from GitHub.
+  - `~/.cli-proxy-api/`: the account logins (files `600`). Keep only one
+    running copy of the proxy: two copies with the same logins refresh the
+    same tokens and log each other out.
+  - `/opt/homebrew/etc/static/management.html`: the panel. It is the user's
+    own build of `Cli-Proxy-API-Management-Center` (branch `mis-cambios`),
+    built on the MacBook and copied here with `scp`. The factory original is
+    kept as `management.html.fabrica-*`. The file is read per request, so a
+    new copy needs no restart.
+  - Restart: `brew services restart cliproxyapi`. Nothing of this lives in
+    the repo.
 
 ## What starts on its own
 
@@ -81,6 +100,7 @@ User LaunchAgents start at login, which is why automatic login matters:
 | `sh.brew.netdata` | Netdata | [MONITORING.md](MONITORING.md) |
 | `local.serverfiles.panel` | The `Stats` panel | [MONITORING.md](MONITORING.md) |
 | `com.visualstudio.code.tunnel` | VS Code Remote Tunnel | Above |
+| `sh.brew.cliproxyapi` | CLIProxyAPI | Above |
 
 Older installs use `local.david.netdata-dashboard` for Stats. Inspect the
 actual label before checking or restarting it; keep a single panel agent
@@ -95,6 +115,7 @@ List yours with `launchctl list | grep -v com.apple`.
 |---|---|---|
 | 19999 `/` | Netdata (`127.0.0.1:19999`) | Tailnet only |
 | 19999 `/mini` | The `Stats` panel (`127.0.0.1:20000`) | Tailnet only |
+| 8317 `/` | CLIProxyAPI (`127.0.0.1:8317`); panel at `/management.html` | Tailnet only |
 
 Other projects may already own routes (Funnel included). Before adding one, read `tailscale serve status` and use another port.
 Never run `tailscale serve reset`.
