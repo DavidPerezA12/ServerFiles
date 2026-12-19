@@ -175,6 +175,15 @@ Finish with what works, what failed and what remains manual or unverified.
 Do not change project source code, install unrelated services, commit or
 publish unless requested. Do not add AI attribution to commits.
 
+## Check changes to this repo
+
+After editing `scripts/verify.sh` or its tests, run `shellcheck scripts/verify.sh`
+and `python3 tests/test_verify.py`. The tests fake the host, so they are safe on
+any Mac. They check the code; `scripts/verify.sh` itself checks the machine.
+
+Never run `tailscale serve reset` on the mini: it also deletes the Serve and
+Funnel routes of other services, such as the public MCP servers.
+
 ## Public repository privacy
 
 Before publication, inspect all included files, including untracked files,
