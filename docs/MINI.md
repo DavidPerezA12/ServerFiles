@@ -84,8 +84,12 @@ excluded from this mini's setup, as is AlDente.
     running copy of the proxy: two copies with the same logins refresh the
     same tokens and log each other out.
   - `/opt/homebrew/etc/static/management.html`: the panel. It is the user's
-    own build of `Cli-Proxy-API-Management-Center` (branch `mis-cambios`),
-    built on the MacBook and copied here with `scp`. The factory original is
+    own build of `Cli-Proxy-API-Management-Center` (branch `mis-cambios`).
+    Since 21 December 2026 its source lives only on this mini, in
+    `~/Developer/Cli-Proxy-API-Management-Center` (backup: the private repo
+    `DavidPerezA12/Cli-Proxy-API-Management-Center`, remote `mio`), and is
+    built and deployed here with `bun`, as its `AGENTS.local.md` says. Do
+    not clone it onto the MacBook to build it. The factory original is
     kept as `management.html.fabrica-*`. The file is read per request, so a
     new copy needs no restart.
   - Restart: `brew services restart cliproxyapi`. Nothing of this lives in

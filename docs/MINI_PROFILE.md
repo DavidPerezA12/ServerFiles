@@ -76,7 +76,8 @@ existente también debe conservarse si se acuerda añadir el `Include`.
 - CLIProxyAPI (16/12/2026, traído del MacBook): `brew services` con
   `sh.brew.cliproxyapi`, en `127.0.0.1:8317`, publicado con Serve en HTTPS
   8317 solo para el tailnet. Usa el panel propio (`mis-cambios`) en
-  `/opt/homebrew/etc/static/management.html`. Detalle en
+  `/opt/homebrew/etc/static/management.html`; su código está en el propio mini
+  (`~/Developer/Cli-Proxy-API-Management-Center`) desde el 21/12/2026. Detalle en
   [MINI.md](MINI.md).
 
 ## Inicio y energía
