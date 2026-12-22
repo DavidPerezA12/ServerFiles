@@ -45,6 +45,7 @@ Antes de añadir herramientas de desarrollo, el agente pregunta qué se necesita
 | [docs/IPAD.md](docs/IPAD.md) | Configuración del iPad como cliente del mini |
 | [monitoring/netdata.conf](monitoring/netdata.conf) | Config de Netdata: solo loopback, sin nube (plantilla con `__USER__`) |
 | [monitoring/panel/](monitoring/panel/) | El panel `Stats`: `server.py` (une Netdata, macmon, smartctl y macOS), `index.html` (la página), `mac-sensors.m` (temperaturas, ventilador y estado térmico) y la plantilla del LaunchAgent |
+| [monitoring/maquinas/](monitoring/maquinas/) | Página con todas las máquinas: CPU, memoria, disco, temperatura y qué proyectos ocupan cada una. Las lee por SSH, sin instalar nada en ellas ([cómo se instala](docs/MONITORING.md#all-machines-on-one-page)) |
 | [scripts/verify.sh](scripts/verify.sh) | Comprobaciones de solo lectura: ajustes y servicios, sin cambiar nada |
 
 ## Cómo se usa

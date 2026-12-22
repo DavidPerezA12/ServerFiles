@@ -103,6 +103,7 @@ User LaunchAgents start at login, which is why automatic login matters:
 |---|---|---|
 | `sh.brew.netdata` | Netdata | [MONITORING.md](MONITORING.md) |
 | `local.serverfiles.panel` | The `Stats` panel | [MONITORING.md](MONITORING.md) |
+| `local.serverfiles.maquinas` | The all-machines page | [MONITORING.md](MONITORING.md#all-machines-on-one-page) |
 | `com.visualstudio.code.tunnel` | VS Code Remote Tunnel | Above |
 | `sh.brew.cliproxyapi` | CLIProxyAPI | Above |
 
@@ -119,6 +120,7 @@ List yours with `launchctl list | grep -v com.apple`.
 |---|---|---|
 | 19999 `/` | Netdata (`127.0.0.1:19999`) | Tailnet only |
 | 19999 `/mini` | The `Stats` panel (`127.0.0.1:20000`) | Tailnet only |
+| 19999 `/maquinas` | The all-machines page (`127.0.0.1:20010`) | Tailnet only |
 | 8317 `/` | CLIProxyAPI (`127.0.0.1:8317`); panel at `/management.html` | Tailnet only |
 
 Other projects may already own routes (Funnel included). Before adding one, read `tailscale serve status` and use another port.

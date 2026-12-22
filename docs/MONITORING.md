@@ -144,6 +144,62 @@ This profile does not change laptop power settings, FileVault, login policy,
 or lid behavior. Services need the Mac awake and a logged-in user session;
 recovery after a restart must be tested separately.
 
+## All machines on one page
+
+[`monitoring/maquinas/`](../monitoring/maquinas/) is a separate, smaller page
+with every machine at a glance: CPU, memory, disk, CPU/GPU temperature, and
+which projects and machines are working on which. It runs on the always-on Mac
+and does not need Netdata or the panel above.
+
+- `server.py` keeps one SSH session per machine, sends `lector.py` through
+  stdin and serves the last reading on `127.0.0.1:20010`. Nothing is installed
+  on the other machines. A machine that is asleep
+  or off shows as disconnected and is retried every 30 s; it is never woken.
+- The other machines need key-based SSH from this Mac and Python: Homebrew's on
+  a Mac (plus `macmon`), `python` on the PATH on Windows. On Windows, CPU
+  temperature comes from LibreHardwareMonitor in
+  `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and needs an administrator
+  account over SSH. Linux is not supported yet.
+- Work comes from T3 Code's local database, opened read-only: active threads,
+  their project and the environment that delegated them. It is T3's internal
+  format, so a T3 update can break it; the page then says the threads cannot be
+  read instead of showing zero.
+- **Siempre encima** opens it in a small always-on-top window (Chrome on a
+  computer, over HTTPS or localhost).
+
+Install it on the Mac that will serve it:
+
+```sh
+DIR="$HOME/Library/Application Support/PanelMaquinas"
+mkdir -p "$DIR" ~/Library/LaunchAgents
+cp monitoring/maquinas/{server.py,lector.py,index.html} "$DIR/"
+[ -e "$DIR/maquinas.json" ] || cp monitoring/maquinas/maquinas.example.json "$DIR/maquinas.json"
+```
+
+Edit `$DIR/maquinas.json` with the real machines before starting the service:
+
+```sh
+DIR="$HOME/Library/Application Support/PanelMaquinas"
+sed "s#__PANEL_DIR__#$DIR#g" monitoring/maquinas/local.serverfiles.maquinas.plist \
+  > ~/Library/LaunchAgents/local.serverfiles.maquinas.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.serverfiles.maquinas.plist
+tailscale serve --bg --https=19999 --set-path=/maquinas http://127.0.0.1:20010
+```
+
+`maquinas.json` holds real SSH destinations and stays out of git. `"ssh": null`
+is the Mac that serves the page. The page has no password: anyone in the tailnet
+can read it, thread titles included. Never expose it with Funnel.
+
+To update, copy the changed files to that folder again. After a change to
+`server.py`, `lector.py` or `maquinas.json`, run
+`launchctl kickstart -k gui/$(id -u)/local.serverfiles.maquinas`. To remove it:
+`tailscale serve --https=19999 --set-path=/maquinas off`, `launchctl bootout
+gui/$(id -u)/local.serverfiles.maquinas`, then delete the plist and the folder.
+Turning off the whole 19999 port would remove this page too.
+Connection problems are logged once in `server-error.log`, in that folder. SSH
+sessions between machines over IPv6 are not detected.
+Check changes with `python3 tests/test_maquinas.py`.
+
 ## Check it
 
 On the mini:

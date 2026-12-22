@@ -1,0 +1,110 @@
+"""Check how the all-machines page joins readings. Uses made-up machines only."""
+from pathlib import Path
+import http.client
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+
+FOLDER = Path(__file__).resolve().parents[1] / 'monitoring/maquinas'
+sys.path.insert(0, str(FOLDER))
+import lector  # noqa: E402
+import server  # noqa: E402
+
+MACHINES = [{'id': 'a', 'nombre': 'A'}, {'id': 'b', 'nombre': 'B'}, {'id': 'c', 'nombre': 'C'}]
+
+
+def reading(env, ips, threads=(), ssh=()):
+    return {'env': env, 'ips': ips, 'ssh': list(ssh), 'cpu': 1, 'mem': [1, 2], 'disco': [1, 2], 'temp': {},
+            'hilos': None if threads is None else [{'titulo': 't', 'origen': o, 'proyecto': 'P'} for o in threads]}
+
+
+class StateTests(unittest.TestCase):
+    def join(self, **rows):
+        result = server.state(MACHINES, {k: v for k, v in rows.items()}, 100)
+        return {m['id']: m for m in result['maquinas']}
+
+    def test_delegated_threads_name_their_origin(self):
+        m = self.join(a=(99, reading('ea', [])), b=(99, reading('eb', [], [None, 'ea', 'unknown', 'eb'])))
+        self.assertEqual([h['de'] for h in m['b']['hilos']], ['b', 'a', 'otra', 'b'])
+        self.assertEqual(m['b']['hilos'][0]['proyecto'], 'P')
+
+    def test_origin_is_known_even_if_it_just_disconnected(self):
+        m = self.join(a=(10, reading('ea', [])), b=(99, reading('eb', [], ['ea'])))
+        self.assertFalse(m['a']['viva'])
+        self.assertNotIn('cpu', m['a'])
+        self.assertEqual(m['b']['hilos'][0]['de'], 'a')
+
+    def test_never_seen_machine_is_disconnected(self):
+        self.assertFalse(self.join()['c']['viva'])
+
+    def test_unreadable_threads_are_not_zero(self):
+        self.assertIsNone(self.join(a=(99, reading('ea', [], None)))['a']['hilos'])
+
+    def test_ssh_ignores_unknown_and_shared_addresses(self):
+        m = self.join(a=(99, reading('ea', ['10.0.0.1', '127.0.0.1'])), b=(99, reading('eb', ['10.0.0.2', '10.0.0.9'])),
+                      c=(99, reading('ec', ['10.0.0.9'], (), ['10.0.0.1', '10.0.0.9', '10.0.0.77', '127.0.0.1'])))
+        self.assertEqual(m['c']['ssh'], ['a'])
+
+    def test_reader_is_ascii(self):
+        (FOLDER / 'lector.py').read_bytes().decode('ascii')
+
+
+
+class ReaderTests(unittest.TestCase):
+    def threads(self, payload, status='running', table='orchestration_v2_projection_threads'):
+        with tempfile.TemporaryDirectory() as folder:
+            db = sqlite3.connect(os.path.join(folder, 'statev2.sqlite'))
+            db.execute(f'CREATE TABLE {table} (thread_id, project_id, title, deleted_at, payload_json)')
+            db.execute('CREATE TABLE orchestration_v2_projection_runs (thread_id, status, requested_at)')
+            db.execute('CREATE TABLE projection_projects (project_id, title)')
+            db.execute(f"INSERT INTO {table} VALUES ('t', 'p', 'Title', NULL, ?)", (payload,))
+            db.execute("INSERT INTO orchestration_v2_projection_runs VALUES ('t', ?, '1')", (status,))
+            db.execute("INSERT INTO projection_projects VALUES ('p', 'Project')")
+            db.commit()
+            db.close()
+            before, lector.T3 = lector.T3, folder
+            try:
+                return lector.threads()
+            finally:
+                lector.T3 = before
+
+    def test_active_thread_with_its_origin(self):
+        self.assertEqual(self.threads(json.dumps({'delegatedFrom': {'environmentId': 'ea'}})),
+                         [{'titulo': 'Title', 'proyecto': 'Project', 'origen': 'ea'}])
+        self.assertIsNone(self.threads('{}')[0]['origen'])
+
+    def test_finished_thread_is_left_out(self):
+        self.assertEqual(self.threads('{}', status='completed'), [])
+
+    def test_another_t3_format_is_unknown_and_never_raises(self):
+        for payload in (None, '', '[]', '{"delegatedFrom": "ea"}'):
+            self.assertIsNone(self.threads(payload), payload)
+        self.assertIsNone(self.threads('{}', table='renamed'))
+
+    def test_quiet_helper_gives_no_reading(self):
+        stream = lector.Stream(None)
+        self.assertEqual(stream.latest(), {})
+
+
+class HttpTests(unittest.TestCase):
+    def test_paths(self):
+        web = server.LocalServer(('127.0.0.1', 0), server.Handler)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        try:
+            for path, status in (('/', 200), ('/maquinas', 200), ('/maquinas/', 200), ('/api/estado', 200),
+                                 ('/maquinas/api/estado', 200), ('/maquinas.json', 404), ('/other/', 404)):
+                connection = http.client.HTTPConnection('127.0.0.1', web.server_port, timeout=5)
+                connection.request('GET', path)
+                self.assertEqual(connection.getresponse().status, status, path)
+                connection.close()
+        finally:
+            web.shutdown()
+            web.server_close()
+
+
+if __name__ == '__main__':
+    unittest.main()

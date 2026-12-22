@@ -1,0 +1,7 @@
+{
+  "maquinas": [
+    {"id": "mini",   "nombre": "Mac mini", "ssh": null},
+    {"id": "laptop", "nombre": "MacBook",  "ssh": "user@laptop",  "sistema": "mac"},
+    {"id": "pc",     "nombre": "PC",       "ssh": "user@desktop", "sistema": "windows", "aviso": 85, "critico": 95}
+  ]
+}
