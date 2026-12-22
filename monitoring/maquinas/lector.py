@@ -105,6 +105,22 @@ class Windows:
         ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
         return idle.value, kernel.value + user.value  # kernel time includes idle
 
+    @staticmethod
+    def disks():
+        """Every fixed drive with a letter. Cloud drives also say they are fixed, but have no real volume."""
+        kernel, found = ctypes.windll.kernel32, []
+        letters = kernel.GetLogicalDrives()
+        for name in (chr(65 + i) + ':' for i in range(26) if letters >> i & 1):
+            device = ctypes.create_unicode_buffer(500)
+            kernel.QueryDosDeviceW(name, device, 500)
+            if kernel.GetDriveTypeW(name + '\\') == 3 and device.value.startswith('\\Device\\HarddiskVolume'):
+                try:
+                    disk = shutil.disk_usage(name + '\\')
+                except OSError:  # locked or just unplugged
+                    continue
+                found.append([name, disk.used, disk.total])
+        return found
+
     def read(self):
         now = self.times()
         idle, total = now[0] - self.before[0], now[1] - self.before[1]
@@ -112,11 +128,10 @@ class Windows:
         memory = (ctypes.c_ulonglong * 8)()
         ctypes.cast(memory, ctypes.POINTER(ctypes.c_ulong))[0] = ctypes.sizeof(memory)
         ok = ctypes.windll.kernel32.GlobalMemoryStatusEx(memory)
-        disk = shutil.disk_usage(os.environ.get('SystemDrive', 'C:') + '\\')
         temps = self.sensors.latest()
         return {'cpu': round(100 * (1 - idle / total), 1) if total else None,
                 'mem': [memory[1] - memory[2], memory[1]] if ok else None,
-                'disco': [disk.used, disk.total],
+                'discos': self.disks(),
                 'temp': {k: temps.get(k) for k in ('cpu', 'gpu')}}
 
     @staticmethod
@@ -142,7 +157,7 @@ class Mac:
         used, total = memory.get('ram_usage'), memory.get('ram_total')
         return {'cpu': round(100 * ratio, 1) if ratio is not None else None,
                 'mem': [used, total] if total and used is not None else None,
-                'disco': [disk.total - disk.free, disk.total],  # APFS volumes share the free space
+                'discos': [['', disk.total - disk.free, disk.total]],  # APFS volumes share the free space
                 'temp': {k: round(v, 1) if v and v > 0 else None
                          for k, v in (('cpu', temps.get('cpu_temp_avg')), ('gpu', temps.get('gpu_temp_avg')))}}
 

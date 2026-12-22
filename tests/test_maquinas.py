@@ -19,7 +19,7 @@ MACHINES = [{'id': 'a', 'nombre': 'A'}, {'id': 'b', 'nombre': 'B'}, {'id': 'c', 
 
 
 def reading(env, ips, threads=(), ssh=()):
-    return {'env': env, 'ips': ips, 'ssh': list(ssh), 'cpu': 1, 'mem': [1, 2], 'disco': [1, 2], 'temp': {},
+    return {'env': env, 'ips': ips, 'ssh': list(ssh), 'cpu': 1, 'mem': [1, 2], 'discos': [['', 1, 2]], 'temp': {},
             'hilos': None if threads is None else [{'titulo': 't', 'origen': o, 'proyecto': 'P'} for o in threads]}
 
 

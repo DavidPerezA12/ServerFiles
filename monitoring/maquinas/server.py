@@ -145,7 +145,7 @@ def state(machines, latest, now, since=0):
             item['hace'] = round(now - latest[i][0])
         if i in alive:
             row = rows[i]
-            item.update({k: row.get(k) for k in ('cpu', 'mem', 'disco', 'temp')})
+            item.update({k: row.get(k) for k in ('cpu', 'mem', 'discos', 'temp')})
             item['hilos'] = None if row.get('hilos') is None else [
                 {'titulo': h['titulo'], 'proyecto': h.get('proyecto'),
                  'de': by_env.get(h['origen'], 'otra') if h['origen'] and h['origen'] != row.get('env') else i}

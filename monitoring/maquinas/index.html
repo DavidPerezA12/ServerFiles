@@ -69,7 +69,7 @@ function heat(label,t,m){if(t==null)return row(label,null,'sin dato')
 function card(m,names){
  const c=el('section','card'+(m.viva?'':' off')),head=el('div','head',el('h2','',m.nombre));c.append(head)
  if(!m.viva){head.append(el('span','tag',m.conectando?'Conectando…':m.hace==null?'Sin conexión':'Sin conexión · último dato hace '+(m.hace<90?m.hace+' s':m.hace<5400?Math.round(m.hace/60)+' min':Math.round(m.hace/3600)+' h')));return c}
- c.append(row('CPU',m.cpu,m.cpu==null?'sin dato':es(m.cpu)+' %'),size('Memoria',m.mem),size('Disco',m.disco),heat('Temp. CPU',m.temp?.cpu,m),heat('Temp. GPU',m.temp?.gpu,m))
+ c.append(row('CPU',m.cpu,m.cpu==null?'sin dato':es(m.cpu)+' %'),size('Memoria',m.mem),...(m.discos?.length?m.discos.map(([name,...pair])=>size(m.discos.length>1?'Disco '+name:'Disco',pair)):[size('Disco')]),heat('Temp. CPU',m.temp?.cpu,m),heat('Temp. GPU',m.temp?.gpu,m))
  const work=el('div','work');c.append(work)
  if(m.hilos==null)work.append(el('p','','No se pueden leer los hilos de T3'))
  else if(!m.hilos.length)work.append(el('p','','Sin hilos de T3 activos'))
