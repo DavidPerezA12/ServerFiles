@@ -68,7 +68,7 @@ function heat(label,t,m){if(t==null)return row(label,null,'sin dato')
  return row(label,t,es(t)+' °C',t>=m.critico?'crit':t>=m.aviso?'warn':'')}
 function card(m,names){
  const c=el('section','card'+(m.viva?'':' off')),head=el('div','head',el('h2','',m.nombre));c.append(head)
- if(!m.viva){head.append(el('span','tag',m.hace==null?'Sin conexión':'Sin conexión desde hace '+(m.hace<90?m.hace+' s':m.hace<5400?Math.round(m.hace/60)+' min':Math.round(m.hace/3600)+' h')));return c}
+ if(!m.viva){head.append(el('span','tag',m.conectando?'Conectando…':m.hace==null?'Sin conexión':'Sin conexión · último dato hace '+(m.hace<90?m.hace+' s':m.hace<5400?Math.round(m.hace/60)+' min':Math.round(m.hace/3600)+' h')));return c}
  c.append(row('CPU',m.cpu,m.cpu==null?'sin dato':es(m.cpu)+' %'),size('Memoria',m.mem),size('Disco',m.disco),heat('Temp. CPU',m.temp?.cpu,m),heat('Temp. GPU',m.temp?.gpu,m))
  const work=el('div','work');c.append(work)
  if(m.hilos==null)work.append(el('p','','No se pueden leer los hilos de T3'))
@@ -97,7 +97,7 @@ function chart(machines,names){
  if(!list.length){map.replaceChildren();return}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('aria-hidden','true')
  const left=el('div','side',...list.map(([id,p])=>node(id,p.name,threads(p.n)+' · desde '+[...p.from].join(', '))))
- const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?'Sin conexión':[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length):'libre'].filter(Boolean).join(' · '))))
+ const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?(m.conectando?'Conectando…':'Sin conexión'):[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length):'libre'].filter(Boolean).join(' · '))))
  map.replaceChildren(left,svg,right)
  const box=svg.getBoundingClientRect();if(!box.width)return
  const y=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2-box.top}

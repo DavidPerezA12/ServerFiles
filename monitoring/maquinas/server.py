@@ -2,8 +2,9 @@
 """One private, read-only page with every machine: CPU, memory, disk, temperature
 and which machine is working on which.
 
-It keeps one SSH session per machine running lector.py (sent through stdin, so
-nothing is installed there) and serves the last reading on 127.0.0.1 only.
+While someone has the page open it keeps one SSH session per machine running
+lector.py (sent through stdin, so nothing is installed there). Two minutes after
+the last visit it closes them all. It listens on 127.0.0.1 only.
 Machines are listed in maquinas.json, which stays out of git.
 """
 import json
@@ -23,8 +24,46 @@ PYTHON = {'mac': 'PATH=/opt/homebrew/bin:/usr/local/bin:$PATH python3 -', 'windo
 STALE = 25   # seconds without a reading before a machine counts as disconnected
 RETRY = 30   # seconds between connection attempts
 QUIET = 60   # seconds without a line before a hung session is restarted
+IDLE = 120   # seconds without a visit before every session is closed
+STARTING = 20  # seconds a machine may take to answer after the page is opened
 HIDDEN = {'creationflags': 0x08000000} if os.name == 'nt' else {}
 LATEST, LOCK = {}, threading.Lock()
+
+
+class Audience:
+    """Whether anyone is looking. Sessions wait for it and are closed when it ends."""
+
+    def __init__(self):
+        self.watching, self.lock = threading.Event(), threading.Lock()
+        self.seen = self.since = 0
+        self.children = set()
+
+    def visit(self):
+        with self.lock:
+            self.seen = time.time()
+            if not self.watching.is_set():
+                self.since = self.seen
+                self.watching.set()
+
+    def join(self, child):
+        with self.lock:
+            self.children.add(child)
+            if not self.watching.is_set():
+                child.kill()
+
+    def leave(self, child):
+        with self.lock:
+            self.children.discard(child)
+
+    def close_if_idle(self):
+        with self.lock:
+            if self.watching.is_set() and time.time() - self.seen > IDLE:
+                self.watching.clear()
+                for child in self.children:
+                    child.kill()
+
+
+AUDIENCE = Audience()
 
 
 def command(machine):
@@ -45,11 +84,13 @@ def watch(child):
 def follow(machine):
     source, told = (ROOT / 'lector.py').read_bytes(), None
     while True:
+        AUDIENCE.watching.wait()
         errors = tempfile.TemporaryFile()
         try:
             child = subprocess.Popen(command(machine), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=errors, **HIDDEN)
             quiet = watch(child)
+            AUDIENCE.join(child)
             try:
                 if machine.get('ssh'):
                     child.stdin.write(source)
@@ -65,8 +106,10 @@ def follow(machine):
                         LATEST[machine['id']] = (time.time(), row)
             finally:
                 quiet.cancel()
+                AUDIENCE.leave(child)
                 child.kill()
                 child.wait()
+                child.stdout.close()
             errors.seek(0)
             said = errors.read()[-2000:].decode('utf-8', 'replace').strip().splitlines()
             problem = said[-1] if said else 'closed without an error'
@@ -74,13 +117,15 @@ def follow(machine):
             problem = str(error)
         finally:
             errors.close()
+        if not AUDIENCE.watching.is_set():  # closed on purpose, not a failure
+            continue
         if problem != told:  # a laptop asleep for days must not fill the log
             print(time.strftime('%Y-%m-%d %H:%M:%S'), machine['id'], problem, file=sys.stderr, flush=True)
             told = problem
         time.sleep(RETRY)
 
 
-def state(machines, latest, now):
+def state(machines, latest, now, since=0):
     """Join the readings: turn T3 environments and SSH addresses into machine ids."""
     rows = {m['id']: latest[m['id']][1] for m in machines if m['id'] in latest}
     alive = {i for i in rows if now - latest[i][0] < STALE}
@@ -94,6 +139,8 @@ def state(machines, latest, now):
     for m in machines:
         i, item = m['id'], {'id': m['id'], 'nombre': m['nombre'], 'aviso': m.get('aviso', 85),
                             'critico': m.get('critico', 95), 'viva': m['id'] in alive}
+        if i not in alive:
+            item['conectando'] = now - since < STARTING
         if i in rows:
             item['hace'] = round(now - latest[i][0])
         if i in alive:
@@ -110,6 +157,12 @@ def state(machines, latest, now):
     return {'at': now, 'maquinas': result}
 
 
+def janitor():
+    while True:
+        time.sleep(5)
+        AUDIENCE.close_if_idle()
+
+
 class Handler(BaseHTTPRequestHandler):
     machines = []
     timeout = 15
@@ -117,9 +170,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path.endswith('/api/estado'):
+            AUDIENCE.visit()
             with LOCK:
                 latest = dict(LATEST)
-            data, kind = json.dumps(state(self.machines, latest, time.time())).encode(), 'application/json'
+            data, kind = json.dumps(state(self.machines, latest, time.time(), AUDIENCE.since)).encode(), 'application/json'
         elif path.rstrip('/') in ('', '/maquinas'):
             data, kind = (ROOT / 'index.html').read_bytes(), 'text/html; charset=utf-8'
         else:
@@ -154,6 +208,7 @@ def main():
             sys.exit(f"maquinas.json: '{machine['id']}' needs \"sistema\": " + ' or '.join(PYTHON))
     for machine in Handler.machines:
         threading.Thread(target=follow, args=(machine,), daemon=True).start()
+    threading.Thread(target=janitor, daemon=True).start()
     print(f'http://127.0.0.1:{PORT}/', flush=True)
     LocalServer(('127.0.0.1', PORT), Handler).serve_forever()
 

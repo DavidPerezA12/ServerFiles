@@ -7,6 +7,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 FOLDER = Path(__file__).resolve().parents[1] / 'monitoring/maquinas'
@@ -52,6 +53,44 @@ class StateTests(unittest.TestCase):
     def test_reader_is_ascii(self):
         (FOLDER / 'lector.py').read_bytes().decode('ascii')
 
+
+    def test_connecting_is_not_the_same_as_disconnected(self):
+        for since, expected in ((95, True), (10, False)):
+            machine = server.state(MACHINES, {}, 100, since)['maquinas'][0]
+            self.assertFalse(machine['viva'])
+            self.assertEqual(machine['conectando'], expected)
+
+
+class AudienceTests(unittest.TestCase):
+    def until(self, condition):
+        end = time.time() + 15
+        while time.time() < end:
+            if condition():
+                return True
+            time.sleep(0.05)
+        return False
+
+    def test_reads_only_while_someone_is_looking(self):
+        code = "import time\nwhile True: print('{}', flush=True); time.sleep(.1)"
+        before = server.command, server.IDLE, server.AUDIENCE
+        audience = server.AUDIENCE = server.Audience()
+        server.command, server.IDLE = lambda machine: [sys.executable, '-c', code], 0.3
+        server.LATEST.pop('x', None)
+        try:
+            threading.Thread(target=server.follow, args=({'id': 'x'},), daemon=True).start()
+            time.sleep(0.5)
+            self.assertFalse(audience.children)  # nobody has opened the page
+            for _ in range(2):  # and it comes back on the next visit
+                server.LATEST.pop('x', None)
+                audience.visit()
+                self.assertTrue(self.until(lambda: 'x' in server.LATEST))
+                child = next(iter(audience.children))
+                time.sleep(0.4)
+                audience.close_if_idle()
+                self.assertTrue(self.until(lambda: not audience.children and child.poll() is not None))
+        finally:
+            audience.watching.clear()
+            server.command, server.IDLE = before[:2]
 
 
 class ReaderTests(unittest.TestCase):

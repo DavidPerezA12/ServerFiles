@@ -151,10 +151,13 @@ with every machine at a glance: CPU, memory, disk, CPU/GPU temperature, and
 which projects and machines are working on which. It runs on the always-on Mac
 and does not need Netdata or the panel above.
 
-- `server.py` keeps one SSH session per machine, sends `lector.py` through
-  stdin and serves the last reading on `127.0.0.1:20010`. Nothing is installed
-  on the other machines. A machine that is asleep
-  or off shows as disconnected and is retried every 30 s; it is never woken.
+- While the page is open, `server.py` keeps one SSH session per machine, sends
+  `lector.py` through stdin and serves the last reading on `127.0.0.1:20010`.
+  Nothing is installed on the other machines. A machine that is asleep or off
+  shows as disconnected and is retried every 30 s; it is never woken.
+- Two minutes after the page is closed or hidden, every session is closed and the
+  other machines run nothing. Opening it again takes a few seconds to fill in.
+  There is therefore no history.
 - The other machines need key-based SSH from this Mac and Python: Homebrew's on
   a Mac (plus `macmon`), `python` on the PATH on Windows. On Windows, CPU
   temperature comes from LibreHardwareMonitor in
