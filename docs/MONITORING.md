@@ -164,7 +164,10 @@ and does not need Netdata or the panel above.
   a Mac (plus `macmon`), `python` on the PATH on Windows. On Windows, CPU
   temperature and everything about the GPU come from LibreHardwareMonitor in
   `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and need an administrator
-  account over SSH. Linux is not supported yet.
+  account over SSH. On Linux, plain `python3` is enough: everything comes from
+  `/proc` and `/sys`. GPU load and temperature are those of the card that drives
+  the screen, and only AMD's driver reports them; with Intel graphics the page
+  says *sin dato*.
 - Work comes from T3 Code's local database, opened read-only: active threads,
   their project and the environment that delegated them. A thread whose agent
   ended its turn but goes on when a background task does counts too, marked *en

@@ -186,6 +186,33 @@ class ReaderTests(unittest.TestCase):
             machine.macmon = type('Fake', (), {'latest': lambda self, line=line: line})()
             self.assertEqual(machine.read()['gpu'], expected)
 
+    def test_linux_heat_and_missing_values(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (('temp1_label', 'Package id 0'), ('temp1_input', '57000'), ('temp2_label', 'edge'),
+                               ('temp2_input', '0')):
+                Path(folder, name).write_text(text + '\n')
+            self.assertEqual(lector.Linux.heat([folder], ('Package id 0', 'Tctl')), 57.0)
+            self.assertIsNone(lector.Linux.heat([folder], ('edge',)))  # a card that is off reads 0
+            self.assertIsNone(lector.Linux.heat([], ('edge',)))
+
+    def test_linux_ssh_sessions_leave_out_ours_and_outgoing(self):
+        listing = ('State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n'
+                   'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\n'
+                   'ESTAB  0 0 10.0.0.5:22 10.0.0.1:50000\n'
+                   'ESTAB  0 0 10.0.0.5:22 10.0.0.2:50001\n'
+                   'ESTAB  0 0 10.0.0.5:40000 10.0.0.3:22\n')
+        before = lector.LINUX, lector.run, os.environ.get('SSH_CONNECTION')
+        lector.LINUX, lector.run = True, lambda *cmd: listing if cmd[0] == 'ss' else ''
+        os.environ['SSH_CONNECTION'] = '10.0.0.1 50000 10.0.0.5 22'
+        try:
+            self.assertEqual(lector.ssh_in(), ['10.0.0.2'])
+        finally:
+            lector.LINUX, lector.run = before[:2]
+            if before[2] is None:
+                del os.environ['SSH_CONNECTION']
+            else:
+                os.environ['SSH_CONNECTION'] = before[2]
+
     def test_quiet_helper_gives_no_reading(self):
         stream = lector.Stream(None)
         self.assertEqual(stream.latest(), {})

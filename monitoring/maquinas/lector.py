@@ -6,6 +6,7 @@ read is null; it is never guessed. It ends when its output is closed.
 """
 import base64
 import ctypes
+import glob
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import time
 
 EVERY = 5
 WINDOWS = os.name == 'nt'
+LINUX = sys.platform.startswith('linux')
 T3 = os.path.join(os.path.expanduser('~'), '.t3', 'userdata')
 HIDDEN = {'creationflags': 0x08000000} if WINDOWS else {}
 FINISHED = ('completed', 'interrupted', 'failed', 'cancelled', 'rolled_back')
@@ -176,6 +178,61 @@ class Mac:
         return re.findall(r'inet (\d+\.\d+\.\d+\.\d+)', run('/sbin/ifconfig'))
 
 
+class Linux:
+    def __init__(self):
+        self.before = self.times()
+
+    @staticmethod
+    def text(path):
+        try:
+            with open(path) as f:
+                return f.read().strip()
+        except OSError:
+            return ''
+
+    @classmethod
+    def times(cls):
+        ticks = [int(n) for n in cls.text('/proc/stat').split('\n')[0].split()[1:9]]
+        return (ticks[3] + ticks[4], sum(ticks)) if len(ticks) == 8 else (0, 0)  # idle + iowait
+
+    @classmethod
+    def card(cls):
+        """The graphics card that drives a screen: with two, the other one may just be idling."""
+        for status in sorted(glob.glob('/sys/class/drm/card*-*/status')):
+            if cls.text(status) == 'connected':
+                return os.path.join(os.path.dirname(status), 'device', 'device')
+        return None
+
+    @classmethod
+    def heat(cls, folders, labels):
+        for folder in folders:
+            for label in sorted(glob.glob(os.path.join(folder, 'temp*_label'))):
+                if cls.text(label) in labels:
+                    value = cls.text(label[:-len('label')] + 'input')
+                    if value.isdigit() and int(value) > 0:
+                        return round(int(value) / 1000, 1)
+        return None
+
+    def read(self):
+        now = self.times()
+        idle, total = now[0] - self.before[0], now[1] - self.before[1]
+        self.before = now
+        memory = dict(re.findall(r'(\w+):\s+(\d+) kB', self.text('/proc/meminfo')))
+        size, free = int(memory.get('MemTotal', 0)) * 1024, memory.get('MemAvailable')
+        disk, card = shutil.disk_usage(os.path.expanduser('~')), self.card()
+        load = self.text(os.path.join(card, 'gpu_busy_percent')) if card else ''  # amdgpu only
+        return {'cpu': round(100 * (1 - idle / total), 1) if total else None,
+                'gpu': int(load) if load.isdigit() else None,
+                'mem': [size - int(free) * 1024, size] if size and free else None,
+                'discos': [['', disk.total - disk.free, disk.total]],
+                'temp': {'cpu': self.heat(sorted(glob.glob('/sys/class/hwmon/hwmon*')), ('Package id 0', 'Tctl')),
+                         'gpu': self.heat(glob.glob(os.path.join(card, 'hwmon', 'hwmon*')), ('edge',)) if card else None}}
+
+    @staticmethod
+    def addresses():
+        return re.findall(r'inet (\d+\.\d+\.\d+\.\d+)', run('ip', '-4', '-o', 'addr'))
+
+
 def environment():
     try:
         with open(os.path.join(T3, 'environment-id')) as f:
@@ -220,7 +277,7 @@ def threads():
             ' LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id AND r.status NOT IN (%s)'
             ' LEFT JOIN projection_projects p ON p.project_id = t.project_id'
             ' WHERE t.deleted_at IS NULL AND (r.thread_id IS NOT NULL OR t.thread_id IN (%s))'
-            ' GROUP BY t.thread_id ORDER BY 2 IS NULL, 2, t.title'
+            ' GROUP BY t.thread_id ORDER BY MIN(r.requested_at) IS NULL, MIN(r.requested_at), t.title'
             % (','.join('?' * len(FINISHED)), ','.join('?' * len(paused))), (*FINISHED, *paused)).fetchall()
         return [{'titulo': title, 'proyecto': project, 'espera': since is None,
                  'origen': (json.loads(payload).get('delegatedFrom') or {}).get('environmentId')}
@@ -231,11 +288,18 @@ def threads():
         db.close()
 
 
+def connections():
+    """TCP connections in netstat's order; Linux may only have ss, which puts the state first."""
+    if not LINUX:
+        return run('netstat', '-an', '-p', 'tcp')
+    return re.sub(r'(?m)^ESTAB(.*)$', r'\1 ESTAB', run('ss', '-tan'))
+
+
 def ssh_in():
     """Addresses with an SSH session open here, without the one that runs this reader."""
     mine = os.environ.get('SSH_CONNECTION', '').split()[:2]
     found = set()
-    for line in run('netstat', '-an', '-p', 'tcp').splitlines():
+    for line in connections().splitlines():
         match = re.search(r'(\d+\.\d+\.\d+\.\d+)[.:](\d+)\s+(\d+\.\d+\.\d+\.\d+)[.:](\d+)\s+ESTAB', line)
         if match and match.group(2) == '22' and [match.group(3), match.group(4)] != mine:
             found.add(match.group(3))
@@ -243,7 +307,7 @@ def ssh_in():
 
 
 def main():
-    machine = Windows() if WINDOWS else Mac()
+    machine = Windows() if WINDOWS else Linux() if LINUX else Mac()
     time.sleep(1)
     ips, checked = [], 0
     while True:

@@ -21,7 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get('MAQUINAS_PORT', '20010'))
-PYTHON = {'mac': 'PATH=/opt/homebrew/bin:/usr/local/bin:$PATH python3 -', 'windows': 'python -'}
+PYTHON = {'mac': 'PATH=/opt/homebrew/bin:/usr/local/bin:$PATH python3 -', 'windows': 'python -',
+          'linux': 'python3 -'}
 STALE = 25   # seconds without a reading before a machine counts as disconnected
 RETRY = 30   # seconds between connection attempts
 QUIET = 60   # seconds without a line before a hung session is restarted
