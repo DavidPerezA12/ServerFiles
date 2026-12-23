@@ -169,8 +169,6 @@ and does not need Netdata or the panel above.
   espera*; a command nobody awaits, such as a dev server, does not. It is T3's internal
   format, so a T3 update can break it; the page then says the threads cannot be
   read instead of showing zero.
-- **Siempre encima** opens it in a small always-on-top window (Chrome on a
-  computer, over HTTPS or localhost).
 
 Install it on the Mac that will serve it:
 

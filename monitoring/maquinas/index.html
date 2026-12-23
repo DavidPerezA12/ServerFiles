@@ -11,8 +11,7 @@
 main{padding:14px;max-width:1300px;margin:auto}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px;margin-bottom:10px}
 h1{font-size:16px;font-weight:620;margin:0}
-button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer}
-button:hover{border-color:var(--muted)}:focus-visible{outline:2px solid var(--ink2);outline-offset:2px}
+:focus-visible{outline:2px solid var(--ink2);outline-offset:2px}
 .flow{color:var(--ink2);margin:0 0 12px}.flow:empty{display:none}.flow b{color:var(--ink);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;align-items:start}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
@@ -47,17 +46,16 @@ summary{cursor:pointer}ul{margin:3px 0 6px;padding-left:19px;color:var(--muted)}
 }
 </style>
 <main id="app">
- <div class="top"><h1>Máquinas <span class="tag num" id="at"></span></h1><button id="pip" hidden>Siempre encima</button></div>
+ <div class="top"><h1>Máquinas <span class="tag num" id="at"></span></h1></div>
  <p class="flow" id="flow"></p><div class="map" id="map"></div><div class="grid" id="grid"></div>
 </main>
-<p class="tag" id="away" hidden style="padding:0 14px">El panel está en la ventana flotante. Ciérrala para verlo aquí.</p>
 <script>
-const app=document.getElementById('app'),grid=document.getElementById('grid'),flow=document.getElementById('flow'),pip=document.getElementById('pip'),map=document.getElementById('map'),at=document.getElementById('at'),away=document.getElementById('away')
+const grid=document.getElementById('grid'),flow=document.getElementById('flow'),map=document.getElementById('map'),at=document.getElementById('at')
 // Works at /maquinas as well as /maquinas/, whatever prefix the proxy adds.
 const API=location.pathname.replace(/\/?$/,'/')+'api/estado'
 let last=null,hot=null
 const open=new Set(),es=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d}),gib=b=>b/2**30
-const el=(tag,cls,...kids)=>{const e=app.ownerDocument.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
+const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
 const threads=n=>n===1?'1 hilo':n+' hilos'
 // Waiting: the agent ended its turn and goes on when its background task does.
 const waits=l=>{const n=l.filter(h=>h.espera).length;return!n?'':n===l.length?' en espera':` (${n} en espera)`}
@@ -114,30 +112,19 @@ function draw(data){
  for(const m of data.maquinas)for(const h of m.hilos||[])if(h.de!==m.id)((out[h.de]??={})[m.id]??=[]).push(h)
  chart(data.maquinas,names)
  flow.replaceChildren(...Object.entries(out).map(([de,to])=>el('span','',el('b','',names[de]||'Otra máquina'),' → '+Object.entries(to).map(([i,l])=>`${names[i]} (${l.length})`).join(', ')+' ')))
- const focus=app.ownerDocument.activeElement?.dataset?.key
+ const focus=document.activeElement?.dataset?.key
  grid.replaceChildren(...data.maquinas.map(m=>card(m,names)))
  if(focus)[...grid.querySelectorAll('summary')].find(s=>s.dataset.key===focus)?.focus({preventScroll:true})}
-// Browsers slow down timers in a hidden tab, so with the floating window open they run in it.
-const floating=()=>window.documentPictureInPicture?.window
 let turn=0
 async function tick(){
  const mine=++turn
- if(document.hidden&&!floating())return
+ if(document.hidden)return
  let data=null
  try{const r=await fetch(API,{signal:AbortSignal.timeout(4000)});if(r.ok)data=await r.json()}catch{}
  if(mine!==turn)return
  if(data)draw(data)
  else flow.replaceChildren(el('span','stale','▲ El panel no responde: los datos de abajo pueden ser antiguos'))
- ;(floating()||window).setTimeout(()=>{if(mine===turn)tick()},3000)}
-if('documentPictureInPicture'in window){pip.hidden=false
- pip.onclick=async()=>{
-  let w;try{w=await documentPictureInPicture.requestWindow({width:310,height:760})}catch{return}
-  w.document.documentElement.lang='es';w.document.title=document.title
-  w.document.head.append(...[...document.querySelectorAll('style,meta[name=color-scheme]')].map(e=>e.cloneNode(true)))
-  w.document.body.append(app);pip.hidden=true;away.hidden=false
-  w.addEventListener('resize',()=>last&&draw(last))
-  w.addEventListener('pagehide',()=>{document.body.prepend(app);pip.hidden=false;away.hidden=true;setTimeout(tick)})
-  tick()}}
+ setTimeout(()=>{if(mine===turn)tick()},3000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
 addEventListener('resize',()=>last&&draw(last))
 tick()
