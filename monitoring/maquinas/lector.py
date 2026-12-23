@@ -174,25 +174,48 @@ def environment():
         return None
 
 
+def waiting(db):
+    """Threads whose agent ended its turn but goes on when a background task does.
+
+    Their run is already "completed": only the provider thread knows. A command
+    nobody awaits, such as a dev server, is not work in progress. The CASE is the
+    one T3 has an index for.
+    """
+    found = set()
+    for thread, payload in db.execute(
+            'SELECT thread_id, payload_json FROM orchestration_v2_projection_provider_threads'
+            ' WHERE CASE WHEN json_valid(payload_json)'
+            " THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0 ELSE 0 END"):
+        if any(task.get('awaited') or task.get('kind') == 'subagent'
+               for task in json.loads(payload)['pendingBackgroundTasks']):
+            found.add(thread)
+    return found
+
+
 def threads():
-    """Active T3 threads. delegatedFrom is what T3 records when another machine starts one."""
+    """T3 threads at work: answering now, or waiting for a background task ("espera").
+
+    delegatedFrom is what T3 records when another machine starts one.
+    """
     path = os.path.join(T3, 'statev2.sqlite').replace('\\', '/')
     try:
         db = sqlite3.connect('file:%s?mode=ro' % path, uri=True, timeout=2)
     except sqlite3.Error:
         return None
     try:
+        paused = sorted(waiting(db))
         rows = db.execute(
             'SELECT t.title, MIN(r.requested_at), t.payload_json, p.title'
             ' FROM orchestration_v2_projection_threads t'
-            ' JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id'
+            ' LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id AND r.status NOT IN (%s)'
             ' LEFT JOIN projection_projects p ON p.project_id = t.project_id'
-            ' WHERE t.deleted_at IS NULL AND r.status NOT IN (%s)'
-            ' GROUP BY t.thread_id ORDER BY 2' % ','.join('?' * len(FINISHED)), FINISHED).fetchall()
-        return [{'titulo': title, 'proyecto': project,
+            ' WHERE t.deleted_at IS NULL AND (r.thread_id IS NOT NULL OR t.thread_id IN (%s))'
+            ' GROUP BY t.thread_id ORDER BY 2 IS NULL, 2, t.title'
+            % (','.join('?' * len(FINISHED)), ','.join('?' * len(paused))), (*FINISHED, *paused)).fetchall()
+        return [{'titulo': title, 'proyecto': project, 'espera': since is None,
                  'origen': (json.loads(payload).get('delegatedFrom') or {}).get('environmentId')}
-                for title, _, payload, project in rows]
-    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+                for title, since, payload, project in rows]
+    except (sqlite3.Error, ValueError, TypeError, AttributeError, KeyError):
         return None  # another T3 version, or busy: unknown is not "none"
     finally:
         db.close()

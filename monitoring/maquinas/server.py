@@ -147,7 +147,7 @@ def state(machines, latest, now, since=0):
             row = rows[i]
             item.update({k: row.get(k) for k in ('cpu', 'mem', 'discos', 'temp')})
             item['hilos'] = None if row.get('hilos') is None else [
-                {'titulo': h['titulo'], 'proyecto': h.get('proyecto'),
+                {'titulo': h['titulo'], 'proyecto': h.get('proyecto'), 'espera': bool(h.get('espera')),
                  'de': by_env.get(h['origen'], 'otra') if h['origen'] and h['origen'] != row.get('env') else i}
                 for h in row['hilos']]
             # An address two machines share (two home networks) identifies neither.

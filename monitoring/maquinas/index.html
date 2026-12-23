@@ -59,6 +59,8 @@ let last=null,hot=null
 const open=new Set(),es=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d}),gib=b=>b/2**30
 const el=(tag,cls,...kids)=>{const e=app.ownerDocument.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
 const threads=n=>n===1?'1 hilo':n+' hilos'
+// Waiting: the agent ended its turn and goes on when its background task does.
+const waits=l=>{const n=l.filter(h=>h.espera).length;return!n?'':n===l.length?' en espera':` (${n} en espera)`}
 function row(label,percent,text,level=''){
  const bar=el('span','bar');if(percent!=null){const i=el('i');i.style.width=Math.max(0,Math.min(100,percent))+'%';bar.append(i)}
  const value=el('span','val');if(level){const mark=el('span','mark','▲ ');mark.title=level==='crit'?'Muy alta':'Alta';mark.setAttribute('role','img');mark.setAttribute('aria-label',mark.title);value.append(mark)}value.append(text)
@@ -75,9 +77,9 @@ function card(m,names){
  else if(!m.hilos.length)work.append(el('p','','Sin hilos de T3 activos'))
  for(const de of new Set((m.hilos||[]).map(h=>h.de))){
   const list=m.hilos.filter(h=>h.de===de),key=m.id+'/'+de,d=el('details'),s=el('summary');s.dataset.key=key
-  s.append(...(de===m.id?[threads(list.length)+(list.length===1?' propio':' propios')]:[el('b','',names[de]||'Otra máquina'),' trabaja aquí: '+threads(list.length)]))
+  s.append(...(de===m.id?[threads(list.length)+(list.length===1?' propio':' propios')+waits(list)]:[el('b','',names[de]||'Otra máquina'),' trabaja aquí: '+threads(list.length)+waits(list)]))
   d.open=open.has(key);d.ontoggle=()=>d.open?open.add(key):open.delete(key)
-  d.append(s,el('ul','',...list.map(h=>el('li','',h.titulo))));work.append(d)}
+  d.append(s,el('ul','',...list.map(h=>el('li','',h.titulo+(h.espera?' · esperando una tarea':'')))));work.append(d)}
  if(m.ssh.length)work.append(el('p','','SSH abierto desde ',el('b','',m.ssh.map(i=>names[i]).join(', '))))
  return c}
 function light(){
@@ -97,7 +99,7 @@ function chart(machines,names){
  if(!list.length){map.replaceChildren();return}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('aria-hidden','true')
  const left=el('div','side',...list.map(([id,p])=>node(id,p.name,threads(p.n)+' · desde '+[...p.from].join(', '))))
- const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?(m.conectando?'Conectando…':'Sin conexión'):[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length):'libre'].filter(Boolean).join(' · '))))
+ const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?(m.conectando?'Conectando…':'Sin conexión'):[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length)+waits(m.hilos):'libre'].filter(Boolean).join(' · '))))
  map.replaceChildren(left,svg,right)
  const box=svg.getBoundingClientRect();if(!box.width)return
  const y=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2-box.top}

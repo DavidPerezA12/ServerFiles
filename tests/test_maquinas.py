@@ -42,6 +42,11 @@ class StateTests(unittest.TestCase):
     def test_never_seen_machine_is_disconnected(self):
         self.assertFalse(self.join()['c']['viva'])
 
+    def test_waiting_threads_are_told_apart(self):
+        row = reading('ea', [], [None, None])
+        row['hilos'][1]['espera'] = True
+        self.assertEqual([h['espera'] for h in self.join(a=(99, row))['a']['hilos']], [False, True])
+
     def test_unreadable_threads_are_not_zero(self):
         self.assertIsNone(self.join(a=(99, reading('ea', [], None)))['a']['hilos'])
 
@@ -94,11 +99,14 @@ class AudienceTests(unittest.TestCase):
 
 
 class ReaderTests(unittest.TestCase):
-    def threads(self, payload, status='running', table='orchestration_v2_projection_threads'):
+    def threads(self, payload, status='running', table='orchestration_v2_projection_threads', tasks=()):
         with tempfile.TemporaryDirectory() as folder:
             db = sqlite3.connect(os.path.join(folder, 'statev2.sqlite'))
             db.execute(f'CREATE TABLE {table} (thread_id, project_id, title, deleted_at, payload_json)')
             db.execute('CREATE TABLE orchestration_v2_projection_runs (thread_id, status, requested_at)')
+            db.execute('CREATE TABLE orchestration_v2_projection_provider_threads (thread_id, payload_json)')
+            db.execute("INSERT INTO orchestration_v2_projection_provider_threads VALUES ('t', ?)",
+                       (json.dumps({'pendingBackgroundTasks': list(tasks)}),))
             db.execute('CREATE TABLE projection_projects (project_id, title)')
             db.execute(f"INSERT INTO {table} VALUES ('t', 'p', 'Title', NULL, ?)", (payload,))
             db.execute("INSERT INTO orchestration_v2_projection_runs VALUES ('t', ?, '1')", (status,))
@@ -113,11 +121,19 @@ class ReaderTests(unittest.TestCase):
 
     def test_active_thread_with_its_origin(self):
         self.assertEqual(self.threads(json.dumps({'delegatedFrom': {'environmentId': 'ea'}})),
-                         [{'titulo': 'Title', 'proyecto': 'Project', 'origen': 'ea'}])
+                         [{'titulo': 'Title', 'proyecto': 'Project', 'espera': False, 'origen': 'ea'}])
         self.assertIsNone(self.threads('{}')[0]['origen'])
 
     def test_finished_thread_is_left_out(self):
         self.assertEqual(self.threads('{}', status='completed'), [])
+
+    def test_thread_waiting_for_a_task_is_still_at_work(self):
+        for task in ({'kind': 'command', 'awaited': True}, {'kind': 'subagent'}):
+            self.assertEqual([h['espera'] for h in self.threads('{}', 'completed', tasks=[task])], [True], task)
+            self.assertEqual([h['espera'] for h in self.threads('{}', 'running', tasks=[task])], [False], task)
+
+    def test_a_command_nobody_awaits_is_not_work(self):
+        self.assertEqual(self.threads('{}', 'completed', tasks=[{'kind': 'command'}]), [])
 
     def test_another_t3_format_is_unknown_and_never_raises(self):
         for payload in (None, '', '[]', '{"delegatedFrom": "ea"}'):

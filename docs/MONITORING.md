@@ -164,7 +164,9 @@ and does not need Netdata or the panel above.
   `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and needs an administrator
   account over SSH. Linux is not supported yet.
 - Work comes from T3 Code's local database, opened read-only: active threads,
-  their project and the environment that delegated them. It is T3's internal
+  their project and the environment that delegated them. A thread whose agent
+  ended its turn but goes on when a background task does counts too, marked *en
+  espera*; a command nobody awaits, such as a dev server, does not. It is T3's internal
   format, so a T3 update can break it; the page then says the threads cannot be
   read instead of showing zero.
 - **Siempre encima** opens it in a small always-on-top window (Chrome on a
