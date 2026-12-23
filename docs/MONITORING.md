@@ -147,7 +147,7 @@ recovery after a restart must be tested separately.
 ## All machines on one page
 
 [`monitoring/maquinas/`](../monitoring/maquinas/) is a separate, smaller page
-with every machine at a glance: CPU, memory, disk, CPU/GPU temperature, and
+with every machine at a glance: CPU and GPU load, memory, disk, CPU/GPU temperature, and
 which projects and machines are working on which. It runs on the always-on Mac
 and does not need Netdata or the panel above.
 
@@ -160,8 +160,8 @@ and does not need Netdata or the panel above.
   There is therefore no history.
 - The other machines need key-based SSH from this Mac and Python: Homebrew's on
   a Mac (plus `macmon`), `python` on the PATH on Windows. On Windows, CPU
-  temperature comes from LibreHardwareMonitor in
-  `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and needs an administrator
+  temperature and everything about the GPU come from LibreHardwareMonitor in
+  `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and need an administrator
   account over SSH. Linux is not supported yet.
 - Work comes from T3 Code's local database, opened read-only: active threads,
   their project and the environment that delegated them. A thread whose agent

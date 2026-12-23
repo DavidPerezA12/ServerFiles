@@ -38,6 +38,13 @@ try {
         $kind = if ($h.HardwareType -eq 'Cpu') { 'cpu' } elseif ($h.HardwareType -like 'Gpu*') { 'gpu' } else { continue }
         $t = @($h.Sensors | Where-Object { $_.SensorType -eq 'Temperature' -and $_.Value -gt 0 -and $_.Name -match 'Tctl|Package|^GPU Core$' })
         if ($t.Count) { $v = [math]::Round($t[0].Value, 1); if (-not $r[$kind] -or $v -gt $r[$kind]) { $r[$kind] = $v } }
+        if ($kind -eq 'gpu') {  # with two graphics cards, the busier one
+          foreach ($s in $h.Sensors) {
+            if ($s.SensorType -eq 'Load' -and $s.Name -eq 'GPU Core' -and $null -ne $s.Value) {
+              $v = [math]::Round($s.Value, 1); if ($null -eq $r['gpu_uso'] -or $v -gt $r['gpu_uso']) { $r['gpu_uso'] = $v }
+            }
+          }
+        }
       }
       [Console]::Out.WriteLine(($r | ConvertTo-Json -Compress)); [Console]::Out.Flush()
     } catch {}
@@ -130,6 +137,7 @@ class Windows:
         ok = ctypes.windll.kernel32.GlobalMemoryStatusEx(memory)
         temps = self.sensors.latest()
         return {'cpu': round(100 * (1 - idle / total), 1) if total else None,
+                'gpu': temps.get('gpu_uso'),
                 'mem': [memory[1] - memory[2], memory[1]] if ok else None,
                 'discos': self.disks(),
                 'temp': {k: temps.get(k) for k in ('cpu', 'gpu')}}
@@ -150,12 +158,14 @@ class Mac:
     def read(self):
         line = self.macmon.latest()
         ratio, memory, temps = line.get('cpu_active_ratio'), line.get('memory') or {}, line.get('temp') or {}
+        gpu = line.get('gpu_active_ratio')
         try:
             disk = shutil.disk_usage('/System/Volumes/Data')
         except OSError:
             disk = shutil.disk_usage('/')
         used, total = memory.get('ram_usage'), memory.get('ram_total')
         return {'cpu': round(100 * ratio, 1) if ratio is not None else None,
+                'gpu': round(100 * gpu, 1) if gpu is not None else None,
                 'mem': [used, total] if total and used is not None else None,
                 'discos': [['', disk.total - disk.free, disk.total]],  # APFS volumes share the free space
                 'temp': {k: round(v, 1) if v and v > 0 else None

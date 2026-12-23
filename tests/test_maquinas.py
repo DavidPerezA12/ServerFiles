@@ -47,6 +47,11 @@ class StateTests(unittest.TestCase):
         row['hilos'][1]['espera'] = True
         self.assertEqual([h['espera'] for h in self.join(a=(99, row))['a']['hilos']], [False, True])
 
+    def test_gpu_load_reaches_the_page_and_missing_is_not_zero(self):
+        m = self.join(a=(99, {**reading('ea', []), 'gpu': 0}), b=(99, reading('eb', [])))
+        self.assertEqual(m['a']['gpu'], 0)
+        self.assertIsNone(m['b']['gpu'])
+
     def test_unreadable_threads_are_not_zero(self):
         self.assertIsNone(self.join(a=(99, reading('ea', [], None)))['a']['hilos'])
 
@@ -139,6 +144,12 @@ class ReaderTests(unittest.TestCase):
         for payload in (None, '', '[]', '{"delegatedFrom": "ea"}'):
             self.assertIsNone(self.threads(payload), payload)
         self.assertIsNone(self.threads('{}', table='renamed'))
+
+    def test_mac_gpu_load(self):
+        machine = object.__new__(lector.Mac)
+        for line, expected in (({'gpu_active_ratio': 0.485}, 48.5), ({'gpu_active_ratio': 0.0}, 0), ({}, None)):
+            machine.macmon = type('Fake', (), {'latest': lambda self, line=line: line})()
+            self.assertEqual(machine.read()['gpu'], expected)
 
     def test_quiet_helper_gives_no_reading(self):
         stream = lector.Stream(None)

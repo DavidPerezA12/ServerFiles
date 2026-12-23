@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One private, read-only page with every machine: CPU, memory, disk, temperature
+"""One private, read-only page with every machine: CPU, GPU, memory, disk, temperature
 and which machine is working on which.
 
 While someone has the page open it keeps one SSH session per machine running
@@ -145,7 +145,7 @@ def state(machines, latest, now, since=0):
             item['hace'] = round(now - latest[i][0])
         if i in alive:
             row = rows[i]
-            item.update({k: row.get(k) for k in ('cpu', 'mem', 'discos', 'temp')})
+            item.update({k: row.get(k) for k in ('cpu', 'gpu', 'mem', 'discos', 'temp')})
             item['hilos'] = None if row.get('hilos') is None else [
                 {'titulo': h['titulo'], 'proyecto': h.get('proyecto'), 'espera': bool(h.get('espera')),
                  'de': by_env.get(h['origen'], 'otra') if h['origen'] and h['origen'] != row.get('env') else i}
