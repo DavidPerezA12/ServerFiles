@@ -154,7 +154,9 @@ and does not need Netdata or the panel above.
 - While the page is open, `server.py` keeps one SSH session per machine, sends
   `lector.py` through stdin and serves the last reading on `127.0.0.1:20010`.
   Nothing is installed on the other machines. A machine that is asleep or off
-  shows as disconnected and is retried every 30 s; it is never woken.
+  (or offline in Tailscale) shows as *Desconectada* and is retried every 30 s;
+  it is never woken. A machine that is online or local whose SSH/reader fails
+  shows as *No responde*, separate from a connection error to the panel itself.
 - Two minutes after the page is closed or hidden, every session is closed and the
   other machines run nothing. Opening it again takes a few seconds to fill in.
   There is therefore no history.

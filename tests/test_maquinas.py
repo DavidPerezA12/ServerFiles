@@ -65,10 +65,45 @@ class StateTests(unittest.TestCase):
 
 
     def test_connecting_is_not_the_same_as_disconnected(self):
-        for since, expected in ((95, True), (10, False)):
-            machine = server.state(MACHINES, {}, 100, since)['maquinas'][0]
+        remote = [{'id': 'a', 'nombre': 'A', 'ssh': 'user@host', 'sistema': 'mac'}]
+        for since, expected, estado in ((95, True, 'conectando'), (10, False, 'desconectada')):
+            machine = server.state(remote, {}, 100, since)['maquinas'][0]
             self.assertFalse(machine['viva'])
             self.assertEqual(machine['conectando'], expected)
+            self.assertEqual(machine['estado'], estado)
+
+    def test_offline_peer_is_immediately_disconnected_not_connecting(self):
+        remote = [{'id': 'a', 'nombre': 'A', 'ssh': 'user@box', 'sistema': 'windows'}]
+        machine = server.state(remote, {}, 100, since=98, session=1, peers={'box': False})['maquinas'][0]
+        self.assertEqual(machine['estado'], 'desconectada')
+        self.assertFalse(machine['conectando'])
+
+    def test_failed_attempt_stops_connecting_and_separates_offline_from_unresponsive(self):
+        remote = [{'id': 'a', 'nombre': 'A', 'ssh': 'user@box', 'sistema': 'windows'}]
+        offline = server.state(remote, {}, 100, since=95, session=2,
+                               attempts={'a': {'session': 2, 'estado': 'desconectada'}})['maquinas'][0]
+        self.assertEqual(offline['estado'], 'desconectada')
+        self.assertFalse(offline['conectando'])
+        unresponsive = server.state(remote, {}, 100, since=95, session=2,
+                                    attempts={'a': {'session': 2, 'estado': 'sin_respuesta'}})['maquinas'][0]
+        self.assertEqual(unresponsive['estado'], 'sin_respuesta')
+        self.assertFalse(unresponsive['conectando'])
+        # A failure from an older viewing session does not block reconnecting in a new session.
+        reconnecting = server.state(remote, {}, 100, since=95, session=3,
+                                    attempts={'a': {'session': 2, 'estado': 'desconectada'}})['maquinas'][0]
+        self.assertEqual(reconnecting['estado'], 'conectando')
+
+    def test_classify_failure_separates_offline_from_ssh_or_local_errors(self):
+        remote = {'id': 'a', 'nombre': 'A', 'ssh': 'user@box', 'sistema': 'mac'}
+        local = {'id': 'm', 'nombre': 'M', 'ssh': None}
+        self.assertEqual(server.classify_failure(local, 'closed without an error'), 'sin_respuesta')
+        self.assertEqual(server.classify_failure(remote, 'ssh: connect to host box port 22: Operation timed out'),
+                         'desconectada')
+        self.assertEqual(server.classify_failure(remote, 'ssh: connect to host box port 22: Connection refused'),
+                         'sin_respuesta')
+        self.assertEqual(server.classify_failure(remote, 'Permission denied (publickey).'), 'sin_respuesta')
+        self.assertEqual(server.classify_failure(remote, 'Operation timed out', online=True), 'sin_respuesta')
+        self.assertEqual(server.classify_failure(remote, 'Connection refused', online=False), 'desconectada')
 
 
 class AudienceTests(unittest.TestCase):

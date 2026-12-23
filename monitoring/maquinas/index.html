@@ -20,6 +20,7 @@ h1{font-size:16px;font-weight:620;margin:0}
 h2{font-size:15px;font-weight:620;margin:0}
 .num{font-variant-numeric:tabular-nums}h1 .tag{font-weight:400;margin-left:6px}
 .tag{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tag.warn{color:var(--warn)}
 .row{display:grid;grid-template-columns:70px minmax(30px,1fr) 100px;gap:10px;align-items:center;height:25px}
 .row>span:first-child{color:var(--muted);white-space:nowrap}
 .val{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
@@ -30,10 +31,10 @@ h2{font-size:15px;font-weight:620;margin:0}
 .work{border-top:1px solid var(--line);margin-top:9px;padding-top:8px;color:var(--ink2);font-size:13px}
 .work p{margin:0}.work b{color:var(--ink);font-weight:600}
 summary{cursor:pointer}ul{margin:3px 0 6px;padding-left:19px;color:var(--muted)}li{overflow-wrap:anywhere}
-.stale{color:var(--warn)}
+.notice{color:var(--warn);margin:0 0 10px}.notice:empty{display:none}
 .map{display:none}
 @media(min-width:760px){
- .flow:not(:has(.stale)){display:none}
+ .flow{display:none}
  .map{display:grid;grid-template-columns:minmax(200px,280px) minmax(120px,1fr) minmax(200px,280px);margin-bottom:12px}
  .map:empty{display:none}
  .side{display:flex;flex-direction:column;justify-content:space-around;gap:8px;min-width:0}
@@ -47,16 +48,16 @@ summary{cursor:pointer}ul{margin:3px 0 6px;padding-left:19px;color:var(--muted)}
 </style>
 <main id="app">
  <div class="top"><h1>Máquinas <span class="tag num" id="at"></span></h1></div>
- <p class="flow" id="flow"></p><div class="map" id="map"></div><div class="grid" id="grid"></div>
+ <p class="notice" id="notice" role="status"></p><p class="flow" id="flow"></p><div class="map" id="map"></div><div class="grid" id="grid"></div>
 </main>
 <script>
-const grid=document.getElementById('grid'),flow=document.getElementById('flow'),map=document.getElementById('map'),at=document.getElementById('at')
+const grid=document.getElementById('grid'),flow=document.getElementById('flow'),notice=document.getElementById('notice'),map=document.getElementById('map'),at=document.getElementById('at')
 // Works at /maquinas as well as /maquinas/, whatever prefix the proxy adds.
 const API=location.pathname.replace(/\/?$/,'/')+'api/estado'
-let last=null,hot=null
+let last=null,hot=null,fails=0
 const open=new Set(),es=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d}),gib=b=>b/2**30
 const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
-const threads=n=>n===1?'1 hilo':n+' hilos'
+const threads=n=>n===1?'1 hilo':n+' hilos',ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':Math.round(s/3600)+' h'
 // Waiting: the agent ended its turn and goes on when its background task does.
 const waits=l=>{const n=l.filter(h=>h.espera).length;return!n?'':n===l.length?' en espera':` (${n} en espera)`}
 function row(label,percent,text,level=''){
@@ -66,9 +67,12 @@ function row(label,percent,text,level=''){
 const size=(label,pair)=>pair&&pair[0]!=null?row(label,100*pair[0]/pair[1],`${es(gib(pair[0]),gib(pair[1])<100?1:0)} / ${es(gib(pair[1]),gib(pair[1])<100?1:0)} GB`):row(label,null,'sin dato')
 function heat(label,t,m){if(t==null)return row(label,null,'sin dato')
  return row(label,t,es(t)+' °C',t>=m.critico?'crit':t>=m.aviso?'warn':'')}
+function offlineLabel(m){
+ const kind=m.estado||(m.conectando?'conectando':'desconectada')
+ return [kind,kind==='conectando'?'Conectando…':kind==='sin_respuesta'?'▲ No responde':'Desconectada']}
 function card(m,names){
  const c=el('section','card'+(m.viva?'':' off')),head=el('div','head',el('h2','',m.nombre));c.append(head)
- if(!m.viva){head.append(el('span','tag',m.conectando?'Conectando…':m.hace==null?'Sin conexión':'Sin conexión · último dato hace '+(m.hace<90?m.hace+' s':m.hace<5400?Math.round(m.hace/60)+' min':Math.round(m.hace/3600)+' h')));return c}
+ if(!m.viva){const [kind,label]=offlineLabel(m);head.append(el('span',kind==='sin_respuesta'?'tag warn':'tag',kind==='conectando'||m.hace==null?label:label+' · último dato hace '+ago(m.hace)));return c}
  c.append(...[['CPU',m.cpu],['GPU',m.gpu]].map(([name,v])=>row(name,v,v==null?'sin dato':es(v)+' %')),size('Memoria',m.mem),...(m.discos?.length?m.discos.map(([name,...pair])=>size(m.discos.length>1?'Disco '+name:'Disco',pair)):[size('Disco')]),heat('Temp. CPU',m.temp?.cpu,m),heat('Temp. GPU',m.temp?.gpu,m))
  const work=el('div','work');c.append(work)
  if(m.hilos==null)work.append(el('p','','No se pueden leer los hilos de T3'))
@@ -97,7 +101,7 @@ function chart(machines,names){
  if(!list.length){map.replaceChildren();return}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('aria-hidden','true')
  const left=el('div','side',...list.map(([id,p])=>node(id,p.name,threads(p.n)+' · desde '+[...p.from].join(', '))))
- const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?(m.conectando?'Conectando…':'Sin conexión'):[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length)+waits(m.hilos):'libre'].filter(Boolean).join(' · '))))
+ const right=el('div','side',...machines.map(m=>node('m/'+m.id,m.nombre,!m.viva?offlineLabel(m)[1]:[m.cpu==null?null:'CPU '+es(m.cpu)+' %',m.temp?.cpu==null?null:es(m.temp.cpu)+' °C',m.hilos==null?'hilos sin dato':m.hilos.length?threads(m.hilos.length)+waits(m.hilos):'libre'].filter(Boolean).join(' · '))))
  map.replaceChildren(left,svg,right)
  const box=svg.getBoundingClientRect();if(!box.width)return
  const y=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2-box.top}
@@ -119,13 +123,20 @@ let turn=0
 async function tick(){
  const mine=++turn
  if(document.hidden)return
- let data=null
- try{const r=await fetch(API,{signal:AbortSignal.timeout(4000)});if(r.ok)data=await r.json()}catch{}
+ let data=null,status=0
+ try{const r=await fetch(API,{cache:'no-store',signal:AbortSignal.timeout(8000)});status=r.status;if(r.ok)data=await r.json()}catch{}
  if(mine!==turn)return
- if(data)draw(data)
- else flow.replaceChildren(el('span','stale','▲ El panel no responde: los datos de abajo pueden ser antiguos'))
- setTimeout(()=>{if(mine===turn)tick()},3000)}
+ if(data){fails=0;notice.textContent='';draw(data)}
+ else{
+  fails++
+  if(fails>=2||!last){
+   const tail=last?': los datos de abajo pueden ser antiguos':''
+   notice.textContent=!navigator.onLine?'▲ Sin conexión en este dispositivo'+tail
+    :status?'▲ El panel devolvió un error (HTTP '+status+')'+tail
+    :'▲ No se puede conectar con el panel (revisa Tailscale o la conexión)'+tail}}
+ setTimeout(()=>{if(mine===turn)tick()},data||fails>=2||!last?3000:1500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
+addEventListener('online',()=>tick())
 addEventListener('resize',()=>last&&draw(last))
 tick()
 </script>
