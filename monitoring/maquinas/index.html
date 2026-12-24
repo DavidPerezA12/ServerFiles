@@ -13,7 +13,6 @@
 main{max-width:1400px;margin:auto;padding:28px 24px 40px}
 :focus-visible{outline:2px solid var(--load);outline-offset:3px;border-radius:3px}
 h1{font:600 30px/1.2 var(--din);margin:0;text-wrap:balance}
-h1 span{display:block}h1 .warn{color:var(--warn)}h1 .crit{color:var(--crit)}
 .sum{display:flex;flex-wrap:wrap;gap:2px 22px;margin:8px 0 26px;color:var(--muted);font-variant-numeric:tabular-nums}
 .map{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,46fr) minmax(0,30fr);margin:0 0 26px}
 .map:empty{display:none}
@@ -65,7 +64,7 @@ summary{cursor:pointer}
 }
 </style>
 <main>
- <h1 id="verdict" role="status">Máquinas</h1>
+ <h1>Máquinas</h1>
  <div class="sum" id="sum">Conectando…</div>
  <p class="notice" id="notice" role="status"></p>
  <div class="map" id="map"></div>
@@ -83,7 +82,7 @@ const pct=p=>100*p[0]/p[1],known=p=>p&&p[0]!=null&&p[1]
 const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e}
 const ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':Math.round(s/3600)+' h'
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a.at(-1)
-// Once raised, a warning needs a clear drop to go away, so the headline does not flicker.
+// Once raised, a warning needs a clear drop to go away, so the color does not flicker.
 function level(key,v,warn,crit){
  if(v==null)return''
  const was=raised.get(key)||'',l=v>=(was==='crit'?crit-2:crit)?'crit':v>=(was?warn-2:warn)?'warn':''
@@ -133,17 +132,16 @@ function chart(machines,names){
   if(!busy)path.classList.add('wait')
   path.dataset.a=id;path.dataset.b='m/'+m.id;lines.push([busy,path])}))
  svg.append(...lines.sort((a,b)=>a[0]-b[0]).map(l=>l[1]));light()}
-function card(m,names,alerts){
+function card(m,names){
  const load=(label,v)=>row(label,v,v==null?'sin dato':es(v)+' %')
- // `what` names it in the headline when it is too high.
- const watch=(key,label,v,text,warn,crit,what)=>{const l=level(m.id+key,v,warn,crit);if(l)alerts.push([l,m.nombre+': '+what]);return row(label,v,text,l)}
- const size=(key,label,p,what)=>{if(!known(p))return row(label,null,'sin dato')
-  const v=pct(p),d=gib(p[1])<100?1:0;return watch(key,label,v,`${es(gib(p[0]),d)} / ${es(gib(p[1]),d)} GB`,FULL.warn,FULL.crit,`${what} al ${es(v)} %`)}
- const heat=(label,name,v)=>v==null?row(label,null,'sin dato'):watch(label,label,v,es(v)+' °C',m.aviso,m.critico,`${name} a ${es(v)} °C`)
+ const watch=(key,label,v,text,warn,crit)=>row(label,v,text,level(m.id+key,v,warn,crit))
+ const size=(label,p)=>{if(!known(p))return row(label,null,'sin dato')
+  const v=pct(p),d=gib(p[1])<100?1:0;return watch(label,label,v,`${es(gib(p[0]),d)} / ${es(gib(p[1]),d)} GB`,FULL.warn,FULL.crit)}
+ const heat=(label,v)=>v==null?row(label,null,'sin dato'):watch(label,label,v,es(v)+' °C',m.aviso,m.critico)
  const disks=m.discos?.length?m.discos:[['']],work=el('div','work')
- const c=el('section','card',el('h3','',m.nombre),load('CPU',m.cpu),load('GPU',m.gpu),size('mem','Memoria',m.mem,'memoria'),
-  ...disks.map(([name,...p])=>{const title=disks.length>1?'Disco '+name:'Disco';return size('disk'+name,title,p,title.replace('Disco','disco').replace(/:$/,''))}),
-  heat('Temp. CPU','CPU',m.temp?.cpu),heat('Temp. GPU','GPU',m.temp?.gpu),work)
+ const c=el('section','card',el('h3','',m.nombre),load('CPU',m.cpu),load('GPU',m.gpu),size('Memoria',m.mem),
+  ...disks.map(([name,...p])=>size(disks.length>1?'Disco '+name:'Disco',p)),
+  heat('Temp. CPU',m.temp?.cpu),heat('Temp. GPU',m.temp?.gpu),work)
  if(m.hilos==null)work.append(el('p','','No se pueden leer los hilos de T3'))
  else if(!m.hilos.length)work.append(el('p','idle','Sin hilos de T3 activos'))
  for(const de of new Set((m.hilos||[]).map(h=>h.de))){
@@ -156,22 +154,17 @@ function card(m,names,alerts){
  return c}
 function draw(data){
  last=data
- const all=data.maquinas,names=Object.fromEntries(all.map(m=>[m.id,m.nombre])),on=all.filter(m=>m.viva),alerts=[]
+ const all=data.maquinas,names=Object.fromEntries(all.map(m=>[m.id,m.nombre])),on=all.filter(m=>m.viva)
  const focus=document.activeElement?.dataset?.key
  const group=(look,title,body)=>el('section','group '+look,el('h2','',title),body),off=all.filter(m=>!m.viva)
  groups.replaceChildren(...[['busy','Trabajando'],['wait','En espera'],['free','Libre'],['unknown','Hilos sin dato']].map(([look,title])=>{
-  const mine=on.filter(m=>status(m)[0]===look);return mine.length?group(look,title,el('div','grid',...mine.map(m=>card(m,names,alerts)))):''}),
+  const mine=on.filter(m=>status(m)[0]===look);return mine.length?group(look,title,el('div','grid',...mine.map(m=>card(m,names)))):''}),
   off.length?group('gone','Desconectada',el('div','names',...off.map(m=>{const [look,words]=status(m)
    return el('span',look==='mute'?'warn':'',el('b','',m.nombre),look==='mute'?' no responde':words==='Desconectada'?'':words.startsWith('Desconectada')?words.replace('Desconectada,',''):' conectando…')}))):'')
  if(focus)[...groups.querySelectorAll('summary')].find(s=>s.dataset.key===focus)?.focus({preventScroll:true})
  const looks=all.map(m=>status(m)[0]),many=k=>looks.filter(l=>l===k).length
- const mute=all.filter((m,i)=>looks[i]==='mute'),joining=all.filter(m=>!m.viva&&(m.estado==='conectando'||m.conectando))
+ const joining=all.filter(m=>!m.viva&&(m.estado==='conectando'||m.conectando))
  chart(all,names)
- for(const m of mute)alerts.push(['warn',m.nombre+': encendida, pero no responde'])
- alerts.sort((a,b)=>(a[0]==='warn')-(b[0]==='warn'))
- const said=alerts.length?alerts.map(([l,t])=>[l,'▲ '+t]):[['',on.length?'Todo en orden':joining.length?'Conectando…':'Ninguna máquina conectada']]
- // Rewritten only when it changes: a screen reader announces every rewrite.
- const h=$('verdict'),key=JSON.stringify(said);if(h.dataset.key!==key){h.dataset.key=key;h.replaceChildren(...said.map(([l,t])=>el('span',l,t)))}
  const gone=many('gone')-joining.length
  $('sum').replaceChildren(...[many('busy')&&many('busy')+(many('busy')===1?' máquina trabajando':' máquinas trabajando'),many('wait')&&many('wait')+' en espera',many('free')&&many('free')+(many('free')===1?' libre':' libres'),gone&&gone+(gone===1?' desconectada':' desconectadas'),'Leído a las '+new Date(data.at*1000).toLocaleTimeString('es-ES')].filter(Boolean).map(t=>el('span','',t)))}
 // A redraw between press and release would swallow the click: that reading is skipped.

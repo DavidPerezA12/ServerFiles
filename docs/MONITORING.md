@@ -180,7 +180,7 @@ working, a dashed one is waiting, a plain one is free, and one that is off is on
 lines are solid or dashed for the same reason. Below, the
 machines go in one row per state (working, waiting, free, off), in the order of
 `maquinas.json`; those that are on have a card, whose threads unfold by the machine
-that started them. Color means a problem, also named in the headline:
+that started them. Color means a problem:
 memory or disk from 90 % (red from 96 %), and temperatures from `aviso` and `critico`.
 
 Install it on the Mac that will serve it:
