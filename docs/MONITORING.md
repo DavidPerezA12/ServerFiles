@@ -176,7 +176,7 @@ and does not need Netdata or the panel above.
   read instead of showing zero.
 
 The drawing on top joins each project with the machines working on it. A solid box is
-working, a dashed one is waiting, a plain one is free, and those that are off are not drawn;
+working, a dashed one is waiting, a plain one is free, and one that is off is only text;
 lines are solid or dashed for the same reason. Below, the
 machines go in one row per state (working, waiting, free, off), in the order of
 `maquinas.json`; those that are on have a card, whose threads unfold by the machine

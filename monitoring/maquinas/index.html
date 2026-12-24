@@ -24,12 +24,13 @@ h1 span{display:block}h1 .warn{color:var(--warn)}h1 .crit{color:var(--crit)}
 .node{border:2px solid var(--line);border-radius:8px;padding:8px 14px;min-width:0;font-size:14px;color:var(--ink2)}
 .node b{display:block;font:600 18px/1.25 var(--din);color:var(--ink);overflow-wrap:anywhere}
 .node span{display:block;font-variant-numeric:tabular-nums}
-/* One look per state: solid, outlined and plain. Machines that are off are not drawn. */
+/* One look per state: solid, outlined, plain and, when off, just text. */
 .node.busy{background:var(--load);border-color:var(--load);color:var(--page)}.node.busy b{color:var(--page)}
 .node.wait{border-color:var(--load);border-style:dashed}
 .node.mute{border-color:var(--warn);color:var(--warn)}
+.node.gone{border-color:transparent;padding-block:0;color:var(--muted);font-size:13px}.node.gone b{font-size:15px;font-weight:400;color:var(--muted)}
 .node.project{border-color:transparent;background:var(--raise)}
-@media(min-width:821px){.node:not(.project){display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-block:5px}.node:not(.project) span{text-align:right}}
+@media(min-width:821px){.node:not(.project){display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-block:5px}.node.gone:not(.project){padding-block:0}.node:not(.project) span{text-align:right}}
 .map.hot .node:not(.on),.map.hot path:not(.on){opacity:.25}
 .notice{color:var(--warn);margin:0 0 16px}.notice:empty{display:none}
 .idle{color:var(--muted)}
@@ -117,7 +118,8 @@ function chart(machines,names){
   const name=h.proyecto||'Sin proyecto',p=projects['p/'+name.toLowerCase()]??={name,all:[],to:{}}
   p.all.push(h);(p.to[m.id]??=[]).push(h)}
  const jobs=Object.entries(projects).sort((a,b)=>b[1].all.length-a[1].all.length)
- const right=machines.filter(m=>status(m)[0]!=='gone')
+ // Machines that are off go last, in sight without scrolling; the rest never change places.
+ const right=[...machines].sort((a,b)=>(status(a)[0]==='gone')-(status(b)[0]==='gone'))
  const svg=document.createElementNS(SVG,'svg');svg.setAttribute('aria-hidden','true')
  const left=el('div','side',...jobs.map(([id,p])=>node(id,'project',p.name,count(p.all),'desde '+list([...new Set(p.all.map(h=>names[h.de]||'otra máquina'))]))))
  if(!jobs.length)left.append(el('span','idle','Ningún hilo activo'))
