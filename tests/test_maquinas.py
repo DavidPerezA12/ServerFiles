@@ -186,6 +186,27 @@ class ReaderTests(unittest.TestCase):
             machine.macmon = type('Fake', (), {'latest': lambda self, line=line: line})()
             self.assertEqual(machine.read()['gpu'], expected)
 
+    def test_intel_mac_sensors(self):
+        self.assertEqual(lector.ctypes.sizeof(lector.SMCValue), 80)  # what the driver expects
+        self.assertEqual(lector.SMC.degrees(b'sp78', b'\x3a\x80'), 58.5)
+        self.assertEqual(lector.SMC.degrees(b'flt ', b'\x00\x00\x6a\x42'), 58.5)
+        self.assertIsNone(lector.SMC.degrees(b'sp78', b'\x00\x00'))  # a sensor that is off reads 0
+        self.assertIsNone(lector.SMC.degrees(b'ui8 ', b'\x3a'))
+
+    def test_intel_mac_memory(self):
+        listing = ('Mach Virtual Memory Statistics: (page size of 4096 bytes)\n' + ''.join(
+            f'{name}: {n:>12}.\n' for name, n in (
+                ('Pages active', 100), ('Pages inactive', 80), ('Pages speculative', 5), ('Pages wired down', 50),
+                ('Pages purgeable', 10), ('File-backed pages', 60), ('Pages occupied by compressor', 20))))
+        before = lector.run
+        try:
+            lector.run = lambda *cmd: '17179869184\n' if 'hw.memsize' in cmd else listing
+            self.assertEqual(lector.IntelMac.memory(), [185 * 4096, 17179869184])
+            lector.run = lambda *cmd: ''
+            self.assertIsNone(lector.IntelMac.memory())
+        finally:
+            lector.run = before
+
     def test_linux_heat_and_missing_values(self):
         with tempfile.TemporaryDirectory() as folder:
             for name, text in (('temp1_label', 'Package id 0'), ('temp1_input', '57000'), ('temp2_label', 'edge'),
