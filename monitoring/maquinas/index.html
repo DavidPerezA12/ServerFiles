@@ -155,6 +155,10 @@ function draw(data){
  $('sum').replaceChildren(...[`${on.length} de ${all.length} conectadas`,n===1?'1 hilo activo':n+' hilos activos','Leído a las '+new Date(data.at*1000).toLocaleTimeString('es-ES')].map(t=>el('span','',t)))
  $('off').replaceChildren(...all.filter(m=>!m.viva).map(m=>{const s=state(m)
   return el('span','',el('b','',m.nombre),' ',s==='conectando'?'conectando…':el('span',s==='sin_respuesta'?'warn':'',(s==='sin_respuesta'?'no responde':'desconectada')+(m.hace==null?'':', vista hace '+ago(m.hace))))}))}
+// A redraw between press and release would swallow the click: that reading is skipped.
+let pressed=0
+addEventListener('pointerdown',()=>{pressed=Date.now()},true)
+for(const e of ['pointerup','pointercancel'])addEventListener(e,()=>{pressed=0},true)
 let turn=0
 async function tick(){
  const mine=++turn
@@ -162,7 +166,7 @@ async function tick(){
  let data=null,status=0
  try{const r=await fetch(API,{cache:'no-store',signal:AbortSignal.timeout(8000)});status=r.status;if(r.ok)data=await r.json()}catch{}
  if(mine!==turn)return
- if(data){fails=0;notice.textContent='';draw(data)}
+ if(data){fails=0;notice.textContent='';if(Date.now()-pressed>1000)draw(data)}
  else{
   fails++
   if(fails>=2||!last){
