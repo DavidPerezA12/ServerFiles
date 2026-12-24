@@ -161,7 +161,7 @@ and does not need Netdata or the panel above.
   other machines run nothing. Opening it again takes a few seconds to fill in.
   There is therefore no history.
 - The other machines need key-based SSH from this Mac and Python: Homebrew's on
-  a Mac (plus `macmon`), `python` on the PATH on Windows. On Windows, CPU
+  a Mac (plus `macmon` on Apple Silicon; an Intel Mac needs nothing else), `python` on the PATH on Windows. On Windows, CPU
   temperature and everything about the GPU come from LibreHardwareMonitor in
   `%USERPROFILE%\Herramientas\LibreHardwareMonitor` and need an administrator
   account over SSH. On Linux, plain `python3` is enough: everything comes from
@@ -176,10 +176,11 @@ and does not need Netdata or the panel above.
   read instead of showing zero.
 
 The drawing on top joins each project with the machines working on it. A solid box is
-working, a dashed one is waiting, a plain one is free, and one that is off is only text;
-lines are solid or dashed for the same reason. Below, each machine
-that is on has a card, in the order of `maquinas.json`; its threads unfold by the
-machine that started them. Color means a problem, also named in the headline:
+working, a dashed one is waiting, a plain one is free, and those that are off are not drawn;
+lines are solid or dashed for the same reason. Below, the
+machines go in one row per state (working, waiting, free, off), in the order of
+`maquinas.json`; those that are on have a card, whose threads unfold by the machine
+that started them. Color means a problem, also named in the headline:
 memory or disk from 90 % (red from 96 %), and temperatures from `aviso` and `critico`.
 
 Install it on the Mac that will serve it:
