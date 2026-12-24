@@ -175,11 +175,12 @@ and does not need Netdata or the panel above.
   format, so a T3 update can break it; the page then says the threads cannot be
   read instead of showing zero.
 
-The page is a table to compare machines: one row each, always in the order of
+The drawing on top joins each project with the machines working on it. A solid box is
+working, a dashed one is waiting, a plain one is free, and one that is off is only text;
+lines are solid or dashed for the same reason. Below, a table compares load: one row each, always in the order of
 `maquinas.json`, with the disk that is most full. Select a row for its thread titles,
 every disk and open SSH sessions. Color means a problem, also named in the headline:
 memory or disk from 90 % (red from 96 %), and temperatures from `aviso` and `critico`.
-Machines that are off are listed below the table.
 
 Install it on the Mac that will serve it:
 

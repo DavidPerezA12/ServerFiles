@@ -15,6 +15,23 @@ main{max-width:1240px;margin:auto;padding:28px 24px 40px}
 h1{font:600 30px/1.2 var(--din);margin:0;text-wrap:balance}
 h1 span{display:block}h1 .warn{color:var(--warn)}h1 .crit{color:var(--crit)}
 .sum{display:flex;flex-wrap:wrap;gap:2px 22px;margin:8px 0 26px;color:var(--muted);font-variant-numeric:tabular-nums}
+.map{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,46fr) minmax(0,30fr);margin:0 0 38px}
+.map:empty{display:none}
+.map svg{width:100%;height:100%;overflow:visible}
+.map path{fill:none;stroke:var(--load)}
+.map path.wait{stroke:var(--muted);stroke-dasharray:3 6}
+.side{display:flex;flex-direction:column;justify-content:space-around;gap:8px;min-width:0}
+.node{border:2px solid var(--line);border-radius:8px;padding:8px 14px;min-width:0;font-size:14px;color:var(--ink2)}
+.node b{display:block;font:600 18px/1.25 var(--din);color:var(--ink);overflow-wrap:anywhere}
+.node span{display:block;font-variant-numeric:tabular-nums}
+/* One look per state: solid, outlined, plain and just text. */
+.node.busy{background:var(--load);border-color:var(--load);color:var(--page)}.node.busy b{color:var(--page)}
+.node.wait{border-color:var(--load);border-style:dashed}
+.node.mute{border-color:var(--warn);color:var(--warn)}
+.node.gone{border-color:transparent;padding-block:0;color:var(--muted);font-size:13px}
+.node.gone b{display:inline;font-size:15px;font-weight:400;color:var(--muted);margin-right:6px}.node.gone span{display:inline}
+.node.project{border-color:transparent;background:var(--raise)}
+.map.hot .node:not(.on),.map.hot path:not(.on){opacity:.25}
 .notice{color:var(--warn);margin:0 0 16px}.notice:empty{display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 th{text-align:left;font-weight:400}
@@ -31,11 +48,12 @@ tbody{border-top:1px solid var(--line)}
 .bar i{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--load)}
 .sub{display:block;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .warn .bar i{background:var(--warn)}.crit .bar i{background:var(--crit)}
-.big.warn,.sub.warn,.off .warn{color:var(--warn)}.big.crit,.sub.crit{color:var(--crit)}
+.big.warn,.sub.warn{color:var(--warn)}.big.crit,.sub.crit{color:var(--crit)}
 .none{color:var(--muted)}.none .big{font-weight:400}
 .dots{display:flex;flex-wrap:wrap;gap:5px;min-height:26px;align-items:center}
-.dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--ink)}
-.dot.wait{background:none;border:2px solid var(--muted)}
+.dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--load)}
+.dot.wait{background:none;border:2px solid var(--load)}
+.idle{color:var(--muted)}
 button{all:unset;cursor:pointer;display:block;width:100%}
 button:focus-visible{outline:2px solid var(--load);outline-offset:3px}
 button .say{display:flex;justify-content:space-between;gap:10px;color:var(--ink)}
@@ -49,10 +67,10 @@ button .say{display:flex;justify-content:space-between;gap:10px;color:var(--ink)
 .detail li{display:grid;grid-template-columns:11px 1fr;gap:10px;padding:3px 0;overflow-wrap:anywhere;max-width:80ch}
 .detail li .dot{margin-top:4px}
 .detail li em{font-style:normal;color:var(--muted)}
-.off{margin:0;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 26px}
-.off:empty{display:none}.off b{font-weight:600;color:var(--ink2)}
 @media(max-width:820px){
  main{padding:18px 16px 32px}h1{font-size:24px}.sum{margin-bottom:18px}
+ .map{grid-template-columns:minmax(0,31fr) minmax(0,20fr) minmax(0,49fr);margin-bottom:26px}
+ .node{padding:6px 10px;font-size:13px}.node b{font-size:16px}
  table,tbody,.more,.more td{display:block}
  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:13px 0 14px}
@@ -68,17 +86,17 @@ button .say{display:flex;justify-content:space-between;gap:10px;color:var(--ink)
  <h1 id="verdict" role="status">Máquinas</h1>
  <div class="sum" id="sum">Conectando…</div>
  <p class="notice" id="notice" role="status"></p>
+ <div class="map" id="map"></div>
  <table id="table" hidden>
   <thead><tr><th scope="col">Máquina</th><th scope="col">CPU</th><th scope="col">GPU</th><th scope="col">Memoria</th><th scope="col">Disco</th><th scope="col">Hilos de T3</th></tr></thead>
  </table>
- <p class="off" id="off"></p>
 </main>
 <script>
-const $=id=>document.getElementById(id),table=$('table'),notice=$('notice')
+const $=id=>document.getElementById(id),table=$('table'),notice=$('notice'),map=$('map')
 // Works at /maquinas as well as /maquinas/, whatever prefix the proxy adds.
 const API=location.pathname.replace(/\/?$/,'/')+'api/estado'
 const FULL={warn:90,crit:96}  // % of memory or disk in use
-let last=null,fails=0
+let last=null,fails=0,hot=null
 const open=new Set(),raised=new Map()
 const es=(n,d=0)=>n.toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d}),gib=b=>b/2**30
 const gb=b=>es(gib(b),gib(b)<100?1:0)+' GB',pct=p=>100*p[0]/p[1],known=p=>p&&p[0]!=null&&p[1]
@@ -96,17 +114,55 @@ function metric(label,v,sub='',l='',subLevel=''){
  if(v==null){c.classList.add('none');c.append(el('span','big','–'),el('span','sub','sin dato'));return c}
  const fill=el('i');fill.style.width=Math.max(0,Math.min(100,v))+'%'
  c.append(el('span','big '+l,es(v),el('small','','%')),el('span','bar',fill),el('span','sub '+(subLevel||l),sub));return c}
+const count=h=>{const wait=h.filter(x=>x.espera).length,busy=h.length-wait
+ return [busy&&busy+' trabajando',wait&&wait+' en espera'].filter(Boolean).join(', ')}
+// What a machine is doing: [look, words].
+function status(m){
+ const kind=m.estado||(m.conectando?'conectando':'desconectada')
+ if(!m.viva)return kind==='sin_respuesta'?['mute','Encendida, pero no responde']:['gone',kind==='conectando'?'Conectando…':'Desconectada']
+ if(m.hilos==null)return['unknown','Hilos sin dato']
+ return m.hilos.length?[m.hilos.some(h=>!h.espera)?'busy':'wait',count(m.hilos)]:['free','Libre']}
+function node(id,cls,title,...lines){const n=el('div','node '+cls,el('b','',title),...lines.map(l=>el('span','',l)));n.dataset.id=id;return n}
+function light(){
+ const nodes=[...map.querySelectorAll('.node')],paths=[...map.querySelectorAll('path')],on=new Set([hot])
+ for(const p of paths){const hit=p.dataset.a===hot||p.dataset.b===hot;p.classList.toggle('on',hit);if(hit)on.add(p.dataset.a).add(p.dataset.b)}
+ for(const n of nodes)n.classList.toggle('on',on.has(n.dataset.id))
+ map.classList.toggle('hot',nodes.some(n=>n.dataset.id===hot))}
+// On the map itself: its nodes are replaced. Touch has no hover to leave.
+map.onpointerover=e=>{if(e.pointerType==='mouse'){hot=e.target.closest('.node')?.dataset.id??null;light()}}
+map.onpointerleave=()=>{hot=null;light()}
+const SVG='http://www.w3.org/2000/svg'
+function chart(machines,names){
+ const projects={}
+ for(const m of machines)for(const h of m.hilos||[]){
+  const name=h.proyecto||'Sin proyecto',p=projects['p/'+name.toLowerCase()]??={name,all:[],to:{}}
+  p.all.push(h);(p.to[m.id]??=[]).push(h)}
+ const jobs=Object.entries(projects).sort((a,b)=>b[1].all.length-a[1].all.length)
+ // Machines that are off go last; the rest never change places.
+ const right=[...machines].sort((a,b)=>(status(a)[0]==='gone')-(status(b)[0]==='gone'))
+ const svg=document.createElementNS(SVG,'svg');svg.setAttribute('aria-hidden','true')
+ const left=el('div','side',...jobs.map(([id,p])=>node(id,'project',p.name,count(p.all),'desde '+list([...new Set(p.all.map(h=>names[h.de]||'otra máquina'))]))))
+ if(!jobs.length)left.append(el('span','idle','Ningún hilo activo'))
+ const side=el('div','side',...right.map(m=>{const [look,words]=status(m);return node('m/'+m.id,look,m.nombre,words)}))
+ map.replaceChildren(left,svg,side)
+ const box=svg.getBoundingClientRect(),lines=[]
+ const y=n=>{const r=n.getBoundingClientRect();return r.top+r.height/2-box.top}
+ jobs.forEach(([id,p],i)=>right.forEach((m,j)=>{const l=p.to[m.id];if(!l)return
+  const a=y(left.children[i]),b=y(side.children[j]),x=box.width,busy=l.filter(h=>!h.espera).length,path=document.createElementNS(SVG,'path')
+  path.setAttribute('d',`M0 ${a}C${x/2} ${a} ${x/2} ${b} ${x} ${b}`);path.setAttribute('stroke-width',busy?1.5+Math.min(busy,8):2)
+  if(!busy)path.classList.add('wait')
+  path.dataset.a=id;path.dataset.b='m/'+m.id;lines.push([busy,path])}))
+ svg.append(...lines.sort((a,b)=>a[0]-b[0]).map(l=>l[1]));light()}
 function dots(threads){return threads.map(h=>el('span','dot'+(h.espera?' wait':'')))}
 function work(m,names,id){
  const c=el('td','work'),b=el('button'),h=m.hilos,row=el('span','dots'),say=el('span','say'),sub=el('span','sub')
  b.dataset.key=m.id;b.setAttribute('aria-expanded',open.has(m.id));b.setAttribute('aria-controls',id)
  row.setAttribute('aria-hidden','true')
  if(h==null)say.append('Sin dato')
- else if(!h.length)say.append('Libre')
+ else if(!h.length)say.append(el('span','idle','Libre'))
  else{
-  const wait=h.filter(x=>x.espera).length,busy=h.length-wait
   row.append(...dots([...h].sort((a,b)=>a.espera-b.espera)))
-  say.append([busy&&busy+' trabajando',wait&&wait+' en espera'].filter(Boolean).join(', '))
+  say.append(count(h))
   const from=[...new Set(h.filter(x=>x.de!==m.id).map(x=>names[x.de]||'otra máquina'))]
   sub.append(list([...new Set(h.map(x=>x.proyecto||'Sin proyecto'))])+(from.length?', desde '+list(from):''))}
  say.append(el('span','chev'));if(h?.length)b.append(row);b.append(say,sub);c.append(b);return c}
@@ -145,16 +201,16 @@ function draw(data){
  for(const b of table.querySelectorAll('tbody'))b.remove()
  table.append(...on.map(m=>machine(m,names,alerts)));table.hidden=!on.length
  if(focus)[...table.querySelectorAll('button')].find(b=>b.dataset.key===focus)?.focus({preventScroll:true})
- const state=m=>m.estado||(m.conectando?'conectando':'desconectada'),mute=all.filter(m=>!m.viva&&state(m)==='sin_respuesta'),joining=all.filter(m=>!m.viva&&state(m)==='conectando')
+ const looks=all.map(m=>status(m)[0]),many=k=>looks.filter(l=>l===k).length
+ const mute=all.filter((m,i)=>looks[i]==='mute'),joining=all.filter(m=>!m.viva&&(m.estado==='conectando'||m.conectando))
+ chart(all,names)
  for(const m of mute)alerts.push(['warn',m.nombre+': encendida, pero no responde'])
  alerts.sort((a,b)=>(a[0]==='warn')-(b[0]==='warn'))
  const said=alerts.length?alerts.map(([l,t])=>[l,'▲ '+t]):[['',on.length?'Todo en orden':joining.length?'Conectando…':'Ninguna máquina conectada']]
  // Rewritten only when it changes: a screen reader announces every rewrite.
  const h=$('verdict'),key=JSON.stringify(said);if(h.dataset.key!==key){h.dataset.key=key;h.replaceChildren(...said.map(([l,t])=>el('span',l,t)))}
- const n=on.reduce((s,m)=>s+(m.hilos?.length||0),0)
- $('sum').replaceChildren(...[`${on.length} de ${all.length} conectadas`,n===1?'1 hilo activo':n+' hilos activos','Leído a las '+new Date(data.at*1000).toLocaleTimeString('es-ES')].map(t=>el('span','',t)))
- $('off').replaceChildren(...all.filter(m=>!m.viva).map(m=>{const s=state(m)
-  return el('span','',el('b','',m.nombre),' ',s==='conectando'?'conectando…':el('span',s==='sin_respuesta'?'warn':'',(s==='sin_respuesta'?'no responde':'desconectada')+(m.hace==null?'':', vista hace '+ago(m.hace))))}))}
+ const off=many('gone')-joining.length
+ $('sum').replaceChildren(...[many('busy')&&many('busy')+(many('busy')===1?' máquina trabajando':' máquinas trabajando'),many('wait')&&many('wait')+' en espera',many('free')&&many('free')+(many('free')===1?' libre':' libres'),off&&off+(off===1?' desconectada':' desconectadas'),'Leído a las '+new Date(data.at*1000).toLocaleTimeString('es-ES')].filter(Boolean).map(t=>el('span','',t)))}
 // A redraw between press and release would swallow the click: that reading is skipped.
 let pressed=0
 addEventListener('pointerdown',()=>{pressed=Date.now()},true)
@@ -177,6 +233,7 @@ async function tick(){
  setTimeout(()=>{if(mine===turn)tick()},data||fails>=2||!last?3000:1500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
 addEventListener('online',()=>tick())
+addEventListener('resize',()=>last&&draw(last))
 tick()
 </script>
 </html>
