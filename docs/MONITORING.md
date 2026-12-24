@@ -177,9 +177,9 @@ and does not need Netdata or the panel above.
 
 The drawing on top joins each project with the machines working on it. A solid box is
 working, a dashed one is waiting, a plain one is free, and one that is off is only text;
-lines are solid or dashed for the same reason. Below, a table compares load: one row each, always in the order of
-`maquinas.json`, with the disk that is most full. Select a row for its thread titles,
-every disk and open SSH sessions. Color means a problem, also named in the headline:
+lines are solid or dashed for the same reason. Below, each machine
+that is on has a card, in the order of `maquinas.json`; its threads unfold by the
+machine that started them. Color means a problem, also named in the headline:
 memory or disk from 90 % (red from 96 %), and temperatures from `aviso` and `critico`.
 
 Install it on the Mac that will serve it:
